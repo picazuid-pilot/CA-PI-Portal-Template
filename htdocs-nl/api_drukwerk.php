@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/lib_reserveringen.php';
 header('Content-Type: application/json; charset=utf-8');
 
 $action = $_GET['action'] ?? '';
@@ -15,14 +16,20 @@ $coordinatorRollen = ['admin', 'coordinator_drukwerk'];
 
 function voorraad_path() { return DATA_DIR . '/drukwerk/voorraad.json'; }
 function voorraad_subcats_path() { return DATA_DIR . '/drukwerk/voorraad_subcats.json'; }
+// Twee hoofdcategorieën in de voorraad: gedrukte materialen en promotiemiddelen
+// (vaste accessoires, die via de planning gereserveerd kunnen worden).
+const VOORRAAD_HOOFDCATEGORIEEN = ['drukwerk', 'promotie'];
+function voorraad_hoofd($h) { return in_array($h, VOORRAAD_HOOFDCATEGORIEEN, true) ? $h : 'drukwerk'; }
 function voorraad_subcats() {
     $l = read_json(voorraad_subcats_path(), []);
+    foreach ($l as &$c) { $c['hoofdcategorie'] = voorraad_hoofd($c['hoofdcategorie'] ?? null); }
+    unset($c);
     usort($l, fn($a, $b) => ($a['volgorde'] ?? 0) <=> ($b['volgorde'] ?? 0));
     return $l;
 }
-function voorraad_subcat_geldig($id) {
+function voorraad_subcat_geldig($id, $hoofd = null) {
     if (!$id) return null;
-    foreach (voorraad_subcats() as $c) { if ($c['id'] === $id) return $id; }
+    foreach (voorraad_subcats() as $c) { if ($c['id'] === $id && ($hoofd === null || $c['hoofdcategorie'] === $hoofd)) return $id; }
     return null;
 }
 function voorraad_subcat_naam_schoon($naam) { return mb_substr(trim(preg_replace('/\s+/', ' ', strip_tags((string)$naam))), 0, 60); }
@@ -83,7 +90,10 @@ switch ($action) {
     // ================= VOORRAAD =================
 
     case 'voorraad_list': {
-        respond(['voorraad' => read_json(voorraad_path(), []), 'subcategorieen' => voorraad_subcats()]);
+        $v = read_json(voorraad_path(), []);
+        foreach ($v as &$i) { $i['hoofdcategorie'] = voorraad_hoofd($i['hoofdcategorie'] ?? null); }
+        unset($i);
+        respond(['voorraad' => $v, 'subcategorieen' => voorraad_subcats()]);
         break;
     }
 
@@ -93,10 +103,11 @@ switch ($action) {
         require_role($coordinatorRollen);
         $naam = voorraad_subcat_naam_schoon(json_input()['naam'] ?? '');
         if ($naam === '') respond(['error' => 'Geef de subcategorie een naam.'], 400);
+        $hoofd = voorraad_hoofd(json_input()['hoofdcategorie'] ?? null);
         $lijst = read_json(voorraad_subcats_path(), []);
-        foreach ($lijst as $c) { if (mb_strtolower($c['naam']) === mb_strtolower($naam)) respond(['error' => 'Er bestaat al een subcategorie met deze naam.'], 409); }
+        foreach ($lijst as $c) { if (voorraad_hoofd($c['hoofdcategorie'] ?? null) === $hoofd && mb_strtolower($c['naam']) === mb_strtolower($naam)) respond(['error' => 'Er bestaat al een subcategorie met deze naam.'], 409); }
         $volgorde = 0; foreach ($lijst as $c) $volgorde = max($volgorde, (int)($c['volgorde'] ?? 0) + 1);
-        $lijst[] = ['id' => uuid(), 'naam' => $naam, 'volgorde' => $volgorde, 'createdAt' => time() * 1000];
+        $lijst[] = ['id' => uuid(), 'naam' => $naam, 'hoofdcategorie' => $hoofd, 'volgorde' => $volgorde, 'createdAt' => time() * 1000];
         write_json(voorraad_subcats_path(), $lijst);
         respond(['subcategorieen' => voorraad_subcats()], 201);
         break;
@@ -109,7 +120,8 @@ switch ($action) {
         if ($naam === '') respond(['error' => 'Geef de subcategorie een naam.'], 400);
         $lijst = read_json(voorraad_subcats_path(), []);
         $gevonden = false;
-        foreach ($lijst as $c) { if ($c['id'] !== $id && mb_strtolower($c['naam']) === mb_strtolower($naam)) respond(['error' => 'Er bestaat al een subcategorie met deze naam.'], 409); }
+        $eigenHoofd = 'drukwerk'; foreach ($lijst as $c) { if ($c['id'] === $id) $eigenHoofd = voorraad_hoofd($c['hoofdcategorie'] ?? null); }
+        foreach ($lijst as $c) { if ($c['id'] !== $id && voorraad_hoofd($c['hoofdcategorie'] ?? null) === $eigenHoofd && mb_strtolower($c['naam']) === mb_strtolower($naam)) respond(['error' => 'Er bestaat al een subcategorie met deze naam.'], 409); }
         foreach ($lijst as &$c) { if ($c['id'] === $id) { $c['naam'] = $naam; $gevonden = true; } }
         unset($c);
         if (!$gevonden) respond(['error' => 'Subcategorie niet gevonden.'], 404);
@@ -148,10 +160,15 @@ switch ($action) {
         require_role($coordinatorRollen);
         $in = json_input();
         $id = $in['id'] ?? '';
-        $doel = voorraad_subcat_geldig($in['subcategorieId'] ?? null);
         $lijst = read_json(voorraad_path(), []);
         $gevonden = false;
-        foreach ($lijst as &$i) { if ($i['id'] === $id) { $i['subcategorieId'] = $doel; $gevonden = true; } }
+        foreach ($lijst as &$i) {
+            if ($i['id'] === $id) {
+                // Een subcategorie hoort bij één hoofdcategorie: slepen naar een groep van de andere telt niet.
+                $i['subcategorieId'] = voorraad_subcat_geldig($in['subcategorieId'] ?? null, voorraad_hoofd($i['hoofdcategorie'] ?? null));
+                $gevonden = true;
+            }
+        }
         unset($i);
         if (!$gevonden) respond(['error' => 'Item niet gevonden.'], 404);
         write_json(voorraad_path(), $lijst);
@@ -168,6 +185,7 @@ switch ($action) {
         $bestaand = null;
         foreach ($lijst as &$item) { if ($item['id'] === $id) { $bestaand = &$item; break; } }
         unset($item);
+        $hoofd = voorraad_hoofd(array_key_exists('hoofdcategorie', $in) ? $in['hoofdcategorie'] : ($bestaand['hoofdcategorie'] ?? null));
         $voorraadVoorWijziging = $bestaand !== null ? (int)($bestaand['huidigeVoorraad'] ?? 0) : null;
 
         $nieuw = [
@@ -183,7 +201,8 @@ switch ($action) {
             'gewicht' => $in['gewicht'] !== '' && $in['gewicht'] !== null ? (float)$in['gewicht'] : null,
             'gewichtPerAantal' => max(1, (int)($in['gewichtPerAantal'] ?? 1)),
             'notitie' => $in['notitie'] ?? '',
-            'subcategorieId' => array_key_exists('subcategorieId', $in) ? voorraad_subcat_geldig($in['subcategorieId']) : ($bestaand['subcategorieId'] ?? null),
+            'hoofdcategorie' => $hoofd,
+            'subcategorieId' => voorraad_subcat_geldig(array_key_exists('subcategorieId', $in) ? $in['subcategorieId'] : ($bestaand['subcategorieId'] ?? null), $hoofd),
             // Voorbeeldbeeld blijft staan bij het bewerken van andere velden —
             // wordt alleen via 'voorraad_thumbnail_upload' aangepast.
             'voorbeeldType' => $bestaand['voorbeeldType'] ?? 'geen',
@@ -209,6 +228,7 @@ switch ($action) {
         $id = $_GET['id'] ?? '';
         $lijst = array_values(array_filter(read_json(voorraad_path(), []), fn($i) => $i['id'] !== $id));
         write_json(voorraad_path(), $lijst);
+        reserveringen_van_item_wissen($id);
         respond(['deleted' => true]);
         break;
     }

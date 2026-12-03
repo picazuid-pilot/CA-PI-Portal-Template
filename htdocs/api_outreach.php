@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/lib_reservations.php';
 header('Content-Type: application/json; charset=utf-8');
 
 $action = $_GET['action'] ?? '';
@@ -385,6 +386,18 @@ switch ($action) {
             $out[] = $nieuw;
         }
 
+        // Reservations of promotional items appear as read-only entries in the calendar, one per day.
+        foreach (reserveringen_actief() as $r) {
+            foreach (reservering_dagen($r) as $dag) {
+                $out[] = [
+                    'id' => 'res-' . $r['id'] . '-' . $dag, 'titel' => 'Reserved: ' . $r['aantal'] . 'x ' . $r['itemNaam'],
+                    'type' => 'reservering', 'datum' => $dag, 'tijd' => '', 'locatie' => '',
+                    'omschrijving' => $r['doel'] . ' — ' . $r['naam'] . ' (' . $r['datumVan'] . ' to ' . $r['datumTot'] . ')',
+                    'voorlichtingId' => null, 'betrokkenen' => [], 'alleenLezen' => true,
+                    'createdBy' => $r['naam'], 'createdAt' => $r['createdAt'],
+                ];
+            }
+        }
         usort($out, fn($a, $b) => strcmp(($a['datum'] ?? '') . ($a['tijd'] ?? ''), ($b['datum'] ?? '') . ($b['tijd'] ?? '')));
         respond(['agenda' => $out]);
         break;

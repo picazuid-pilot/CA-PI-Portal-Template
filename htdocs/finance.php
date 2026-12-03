@@ -929,7 +929,7 @@ async function relatieVerwijderen(id) {
 async function laadVoorraadFin() {
   const res = await fetch('api_print.php?action=voorraad_list');
   const data = await res.json();
-  voorraadDataFin = data.voorraad;
+  voorraadDataFin = data.voorraad.filter(v => v.hoofdcategorie !== 'promotie'); // promotional items are not resold
 }
 
 async function laadPosten() {

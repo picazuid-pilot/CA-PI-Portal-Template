@@ -92,7 +92,7 @@ if (is_demo_gebruiker() && !in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET'
 // actienaam een wijzigend werkwoord bevat, eist daarom POST (of PUT/DELETE).
 // Nieuwe wijzigende actie? Geef 'm een naam met zo'n werkwoord (create, update,
 // delete, upload, bijwerken, verwijderen, ...) en dit werkt vanzelf.
-define('MUTERENDE_ACTIE_PATROON', '/(create|update|delete|upsert|import|upload|bijwerken|verwijderen|aanmaken|herordenen|verplaatsen|besluit|afwijzen|goedkeuren|inplannen|aanmelden|afmelden|toggle|verifieren|afhandelen|uitbetaald|indienen|vervangen|hernoemen|samenvoegen|wissen|herstellen|versturen|intrekken|beslissen|_add|abonnement)|^(reset|set)$/');
+define('MUTERENDE_ACTIE_PATROON', '/(create|update|delete|upsert|import|upload|bijwerken|verwijderen|aanmaken|herordenen|verplaatsen|besluit|afwijzen|goedkeuren|inplannen|aanmelden|afmelden|toggle|verifieren|afhandelen|uitbetaald|indienen|vervangen|hernoemen|samenvoegen|wissen|herstellen|versturen|intrekken|beslissen|annuleren|_add|abonnement)|^(reset|set)$/');
 $__script = basename($_SERVER['SCRIPT_NAME'] ?? '');
 $__actie = (string)($_GET['action'] ?? '');
 if ($__actie !== ''

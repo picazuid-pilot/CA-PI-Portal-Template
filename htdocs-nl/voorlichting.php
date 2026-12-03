@@ -27,6 +27,7 @@ $eigenUserId = $_SESSION['user_id'];
     <div style="display:flex; gap:6px;">
       <button class="secondary" onclick="toonView('agenda')">Gezamenlijke agenda</button>
       <button class="secondary" onclick="toonView('voorlichting')">Voorlichting</button>
+      <button class="secondary" onclick="toonView('reserveren')">Reserveren</button>
       <button class="secondary" onclick="toonView('todo')">To-Do</button>
     </div>
     <div class="right" id="voorlichting-acties" style="display:none;">
@@ -63,6 +64,24 @@ $eigenUserId = $_SESSION['user_id'];
         <button class="primary" onclick="todoOpslaan()">Opslaan</button>
       </div>
     </div>
+  </div>
+
+  <!-- ===== Reserveren van promotiemiddelen ===== -->
+  <div id="view-reserveren" class="card" style="display:none;">
+    <strong>Promotiemiddelen reserveren</strong>
+    <p style="font-size:13px; color:var(--grey); margin:6px 0 12px;">Banners, tafelkleden, roll-ups en ander vast materiaal uit de voorraad. Iedereen kan reserveren; een reservering verschijnt in de Gezamenlijke agenda zodat ook anderen zien wat er al vergeven is.</p>
+    <div class="form-grid">
+      <div><label>Wat wil je reserveren?</label><select id="rs-item"></select></div>
+      <div><label>Aantal</label><input id="rs-aantal" type="number" min="1" value="1" /></div>
+      <div><label>Vanaf</label><input id="rs-van" type="date" /></div>
+      <div><label>Tot en met</label><input id="rs-tot" type="date" /></div>
+    </div>
+    <label>Waarvoor gebruik je het?</label>
+    <input id="rs-doel" maxlength="200" placeholder="bijv. Informatiemarkt Breda" />
+    <div id="rs-info" style="font-size:12.5px; color:var(--grey); margin-top:6px;"></div>
+    <div style="margin-top:10px;"><button class="primary" onclick="reserveringMaken()">Reserveren</button></div>
+    <h3 style="margin:22px 0 6px; font-size:15px;">Komende reserveringen</h3>
+    <div id="rs-lijst"></div>
   </div>
 
   <!-- ===== Gezamenlijke agenda ===== -->
@@ -376,7 +395,8 @@ async function instellingenOpslaan() {
 }
 
 function toonView(v) {
-  ['agenda', 'voorlichting', 'todo'].forEach(x => document.getElementById('view-' + x).style.display = x === v ? '' : 'none');
+  ['agenda', 'voorlichting', 'todo', 'reserveren'].forEach(x => document.getElementById('view-' + x).style.display = x === v ? '' : 'none');
+  if (v === 'reserveren') laadReserveringen();
   document.getElementById('agenda-acties').style.display = v === 'agenda' ? 'flex' : 'none';
   document.getElementById('voorlichting-acties').style.display = v === 'voorlichting' ? 'flex' : 'none';
   document.getElementById('todo-acties').style.display = v === 'todo' ? 'flex' : 'none';
@@ -900,9 +920,9 @@ async function laadKleuren() {
   kleurenData = data.kleuren;
 }
 
-const typeLabel = { voorlichting: 'Voorlichting', evenement: 'Evenement', district_vergadering: 'District-vergadering', area_vergadering: 'Area-vergadering', overig: 'Overig' };
+const typeLabel = { reservering: 'Reservering', voorlichting: 'Voorlichting', evenement: 'Evenement', district_vergadering: 'District-vergadering', area_vergadering: 'Area-vergadering', overig: 'Overig' };
 const typeKleurSleutel = { voorlichting: 'voorlichting_event', district_vergadering: 'district_vergadering', area_vergadering: 'area_vergadering' };
-function kleurVoorItem(item) { return kleurenData[typeKleurSleutel[item.type]] || '#9aa3a0'; }
+function kleurVoorItem(item) { if (item.type === 'reservering') return '#7a5cc7'; return kleurenData[typeKleurSleutel[item.type]] || '#9aa3a0'; }
 
 async function laadAgenda() {
   if (!Object.keys(kleurenData).length) await laadKleuren();
@@ -937,8 +957,8 @@ function renderAgendaLijst() {
         ${betrokkenen.length ? `<span style="font-size:12px; color:var(--grey);">Met: ${betrokkenen.map(b => escapeHtml(b.naam || b)).join(', ')}</span>` : ''}
       </div>
       <div style="white-space:nowrap;">
-        ${!item.voorlichtingId ? `<button class="secondary" onclick="openAgendaForm(${escapeHtml(JSON.stringify(item))})">Bewerken</button> ` : ''}
-        <button class="secondary" onclick="agendaVerwijderen('${item.id}')">✕</button>
+        ${item.alleenLezen ? `<button class="secondary" onclick="toonView('reserveren')">Beheren</button>` : `${!item.voorlichtingId ? `<button class="secondary" onclick="openAgendaForm(${escapeHtml(JSON.stringify(item))})">Bewerken</button> ` : ''}
+        <button class="secondary" onclick="agendaVerwijderen('${item.id}')">✕</button>`}
       </div>
     </div>`;
   }).join('') || '<p style="color:var(--grey);">Nog geen agendapunten.</p>';
@@ -1096,6 +1116,48 @@ async function agendaVerwijderen(id) {
   wisselAgendaWeergave('kalender');
   laadTodos();
 })();
+
+// ---- Reserveren van promotiemiddelen ----
+let rsData = { items: [], reserveringen: [] };
+async function laadReserveringen() {
+  const res = await fetch('api_reserveringen.php?action=reserveringen_list', { cache: 'no-store' });
+  if (!res.ok) return;
+  rsData = await res.json();
+  const sel = document.getElementById('rs-item');
+  const gekozen = sel.value;
+  sel.innerHTML = rsData.items.length
+    ? rsData.items.map(i => `<option value="${escapeHtml(i.id)}">${escapeHtml(i.naam)} (${i.aantal} ${escapeHtml(i.eenheid)})</option>`).join('')
+    : '<option value="">Er zijn nog geen promotiemiddelen in de voorraad</option>';
+  if (gekozen) sel.value = gekozen;
+  const vandaag = new Date().toISOString().slice(0, 10);
+  const van = document.getElementById('rs-van'); if (!van.value) van.value = vandaag; van.min = vandaag;
+  const tot = document.getElementById('rs-tot'); if (!tot.value) tot.value = vandaag; tot.min = vandaag;
+  document.getElementById('rs-lijst').innerHTML = rsData.reserveringen.map(r => `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0 8px 10px; border-bottom:1px solid var(--border); border-left:4px solid #7a5cc7;">
+      <div><strong>${r.aantal}× ${escapeHtml(r.itemNaam)}</strong> — ${escapeHtml(r.naam)}<br>
+        <span style="font-size:12.5px; color:var(--grey);">${formatDatum(r.datumVan, { weekday: 'short', month: 'short', year: true })}${r.datumTot !== r.datumVan ? ' t/m ' + formatDatum(r.datumTot, { weekday: 'short', month: 'short', year: true }) : ''} · ${escapeHtml(r.doel)}</span></div>
+      ${r.kanAnnuleren ? `<button class="secondary" onclick="reserveringAnnuleren(${escapeHtml(JSON.stringify(r.id))})">Annuleren</button>` : ''}
+    </div>`).join('') || '<p style="color:var(--grey);">Er zijn geen komende reserveringen.</p>';
+}
+async function reserveringMaken() {
+  const body = {
+    itemId: document.getElementById('rs-item').value, aantal: document.getElementById('rs-aantal').value,
+    datumVan: document.getElementById('rs-van').value, datumTot: document.getElementById('rs-tot').value || document.getElementById('rs-van').value,
+    doel: document.getElementById('rs-doel').value,
+  };
+  const res = await fetch('api_reserveringen.php?action=reservering_create', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const d = await res.json().catch(() => ({}));
+  const info = document.getElementById('rs-info');
+  if (!res.ok) { info.style.color = 'var(--status-rood)'; info.textContent = d.error || 'Reserveren mislukt.'; return; }
+  info.style.color = 'var(--status-groen, #2e7d32)'; info.textContent = '✓ Gereserveerd.';
+  document.getElementById('rs-doel').value = '';
+  laadReserveringen(); laadAgenda();
+}
+async function reserveringAnnuleren(id) {
+  if (!confirm('Deze reservering annuleren?')) return;
+  await fetch('api_reserveringen.php?action=reservering_annuleren', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+  laadReserveringen(); laadAgenda();
+}
 
 const params = new URLSearchParams(location.search);
 if (params.get('tab')) toonView(params.get('tab'));

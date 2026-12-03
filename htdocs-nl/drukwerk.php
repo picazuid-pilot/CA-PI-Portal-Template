@@ -37,6 +37,11 @@ $isCoordinator = heeft_rol(['admin', 'coordinator_drukwerk']);
       <strong>Regionale voorraad</strong>
       <?php if ($isCoordinator): ?><div style="display:flex; gap:8px;"><button class="secondary" onclick="openVoorraadSubcatForm()">+ Subcategorie</button><button class="primary" onclick="openVoorraadItem()">+ Item toevoegen</button></div><?php endif; ?>
     </div>
+    <div style="display:flex; gap:6px; margin:4px 0 10px;">
+      <button id="hoofd-knop-drukwerk" class="primary" onclick="kiesVoorraadHoofd('drukwerk')">Drukwerk</button>
+      <button id="hoofd-knop-promotie" class="secondary" onclick="kiesVoorraadHoofd('promotie')">Promotiemiddelen</button>
+    </div>
+    <p id="voorraad-hoofd-uitleg" style="display:none; font-size:12.5px; color:var(--grey); margin:0 0 10px;">Promotiemiddelen zijn vaste accessoires (banners, tafelkleden, roll-ups…). Ieder lid kan ze reserveren via <a href="voorlichting.php?tab=reserveren">Planning → Reserveren</a>.</p>
     <table>
       <thead><tr><th>Voorbeeld</th><th>Item</th><th>Voorraad</th><th>Minimum</th><th>Waarde/stuk</th><th>Totale waarde</th><th></th><th></th></tr></thead>
       <tbody id="voorraad-body"><tr><td colspan="8">Laden…</td></tr></tbody>
@@ -112,6 +117,7 @@ $isCoordinator = heeft_rol(['admin', 'coordinator_drukwerk']);
     <button class="modal-close" onclick="sluitModal('modal-voorraad')">✕</button>
     <h2 id="voorraad-titel">Voorraaditem</h2>
     <label>Naam</label><input id="v-naam" placeholder="bijv. Flyer A5 - Wat is CA" />
+    <label>Soort</label><select id="v-hoofd" onchange="vulSubcatKeuze('')"><option value="drukwerk">Drukwerk</option><option value="promotie">Promotiemiddel (reserveerbaar)</option></select>
     <label>Subcategorie</label><select id="v-subcat"></select>
     <label>Eenheid</label><input id="v-eenheid" value="stuks" />
     <div class="form-grid">
@@ -363,14 +369,33 @@ let voorraadSleepId = null;
 const vsDicht = (() => { try { return JSON.parse(localStorage.getItem('voorraadSubcatsDicht') || '[]'); } catch (e) { return []; } })();
 function vsOnthoudDicht() { try { localStorage.setItem('voorraadSubcatsDicht', JSON.stringify(vsDicht)); } catch (e) {} }
 
+// ---- Hoofdcategorieën: Drukwerk / Promotiemiddelen ----
+let voorraadHoofd = 'drukwerk';
+const hoofdVan = (x) => x.hoofdcategorie === 'promotie' ? 'promotie' : 'drukwerk';
+function kiesVoorraadHoofd(h) {
+  voorraadHoofd = h;
+  renderVoorraad();
+}
+function vulSubcatKeuze(gekozen) {
+  const hoofd = document.getElementById('v-hoofd').value;
+  const sel = document.getElementById('v-subcat');
+  sel.innerHTML = '<option value="">Ongesorteerd</option>' + voorraadSubcats.filter(c => hoofdVan(c) === hoofd).map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.naam)}</option>`).join('');
+  sel.value = gekozen || '';
+}
+
 function renderVoorraad() {
+  document.getElementById('hoofd-knop-drukwerk').className = voorraadHoofd === 'drukwerk' ? 'primary' : 'secondary';
+  document.getElementById('hoofd-knop-promotie').className = voorraadHoofd === 'promotie' ? 'primary' : 'secondary';
+  document.getElementById('voorraad-hoofd-uitleg').style.display = voorraadHoofd === 'promotie' ? '' : 'none';
+  const hoofdItems = voorraadData.filter(v => hoofdVan(v) === voorraadHoofd);
+  const hoofdSubcats = voorraadSubcats.filter(c => hoofdVan(c) === voorraadHoofd);
   const rijen = (items) => items.map(v => voorraadRij(v)).join('');
-  const groepen = voorraadSubcats.map(c => ({ id: c.id, naam: c.naam, items: voorraadData.filter(v => v.subcategorieId === c.id) }));
-  const bekend = new Set(voorraadSubcats.map(c => c.id));
-  const los = voorraadData.filter(v => !v.subcategorieId || !bekend.has(v.subcategorieId));
+  const groepen = hoofdSubcats.map(c => ({ id: c.id, naam: c.naam, items: hoofdItems.filter(v => v.subcategorieId === c.id) }));
+  const bekend = new Set(hoofdSubcats.map(c => c.id));
+  const los = hoofdItems.filter(v => !v.subcategorieId || !bekend.has(v.subcategorieId));
   let html = '';
-  if (!voorraadSubcats.length) {
-    html = rijen(voorraadData);
+  if (!hoofdSubcats.length) {
+    html = rijen(hoofdItems);
   } else {
     const kop = (g, i) => {
       const dicht = vsDicht.includes(g.id || 'los');
@@ -488,9 +513,8 @@ function openVoorraadItem(id) {
   document.getElementById('v-gewicht-per').value = item?.gewichtPerAantal ?? 1;
   document.getElementById('v-notitie').value = item?.notitie || '';
   document.getElementById('v-geschiedenis-knop').style.display = item ? '' : 'none';
-  const sel = document.getElementById('v-subcat');
-  sel.innerHTML = '<option value="">Ongesorteerd</option>' + voorraadSubcats.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.naam)}</option>`).join('');
-  sel.value = item?.subcategorieId || '';
+  document.getElementById('v-hoofd').value = item ? hoofdVan(item) : voorraadHoofd;
+  vulSubcatKeuze(item?.subcategorieId || '');
   document.getElementById('modal-voorraad').style.display = 'flex';
 }
 
@@ -536,6 +560,7 @@ async function opslaanVoorraad() {
     gewichtPerAantal: document.getElementById('v-gewicht-per').value,
     notitie: document.getElementById('v-notitie').value,
     subcategorieId: document.getElementById('v-subcat').value || null,
+    hoofdcategorie: document.getElementById('v-hoofd').value,
   };
   if (!body.naam.trim()) { alert('Naam is verplicht.'); return; }
   const res = await fetch('api_drukwerk.php?action=voorraad_upsert', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -561,7 +586,7 @@ async function vsPost(actie, body, id) {
 
 async function voorraadSubcatOpslaan() {
   const naam = document.getElementById('vsc-naam').value;
-  const data = await (vsBewerkId ? vsPost('voorraad_subcat_update', { naam }, vsBewerkId) : vsPost('voorraad_subcat_create', { naam }));
+  const data = await (vsBewerkId ? vsPost('voorraad_subcat_update', { naam }, vsBewerkId) : vsPost('voorraad_subcat_create', { naam, hoofdcategorie: voorraadHoofd }));
   if (!data) return;
   sluitModal('modal-vsubcat');
   voorraadSubcats = data.subcategorieen; renderVoorraad();
@@ -589,7 +614,7 @@ document.addEventListener('click', async (e) => {
     const data = await vsPost('voorraad_subcat_delete', {}, id);
     if (data) { voorraadSubcats = data.subcategorieen; await laadVoorraad(); }
   } else if (actie === 'omhoog' || actie === 'omlaag') {
-    const ids = voorraadSubcats.map(c => c.id), i = ids.indexOf(id), j = actie === 'omhoog' ? i - 1 : i + 1;
+    const ids = voorraadSubcats.filter(c => hoofdVan(c) === voorraadHoofd).map(c => c.id), i = ids.indexOf(id), j = actie === 'omhoog' ? i - 1 : i + 1;
     if (j < 0 || j >= ids.length) return;
     [ids[i], ids[j]] = [ids[j], ids[i]];
     const data = await vsPost('voorraad_subcats_herordenen', { volgorde: ids });
@@ -662,7 +687,7 @@ function openAanvraagForm(bestaandeAanvraag) {
   document.getElementById('aan-overig-naam').value = '';
   document.getElementById('aan-overig-aantal').value = '';
   document.getElementById('aan-items-lijst').innerHTML = voorraadData.length
-    ? voorraadData.map(v => `
+    ? voorraadData.filter(v => hoofdVan(v) === 'drukwerk').map(v => `
       <div class="checkbox-row" data-naam="${escapeHtml(v.naam)}">
         <input type="checkbox" id="aan-check-${v.id}" onchange="document.getElementById('aan-aantal-${v.id}').style.display = this.checked ? 'inline-block' : 'none'" />
         <label style="margin:0; flex:1;">${escapeHtml(v.naam)}</label>

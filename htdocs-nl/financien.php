@@ -1134,7 +1134,7 @@ async function relatieVerwijderen(id) {
 async function laadVoorraadFin() {
   const res = await fetch('api_drukwerk.php?action=voorraad_list');
   const data = await res.json();
-  voorraadDataFin = data.voorraad;
+  voorraadDataFin = data.voorraad.filter(v => v.hoofdcategorie !== 'promotie'); // promotiemiddelen worden niet doorverkocht
 }
 
 async function laadPosten() {
