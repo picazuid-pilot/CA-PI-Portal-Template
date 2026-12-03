@@ -18,7 +18,7 @@ $eigenUserId = $_SESSION['user_id'];
 <title>Financiën — <?= htmlspecialchars(DISTRICT_NAME) ?></title>
 <link rel="stylesheet" href="style.css.php" />
 <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/papaparse@5.4.1/papaparse.min.js"></script>
+<script src="vendor/papaparse.min.js"></script>
 <style>
   /* Datum- en bedragkolommen mogen niet afbreken naar een tweede regel — dat oogt onrustig en maakt de tabel onnodig hoog. */
   #transacties-body td:first-child, #transacties-body td:nth-child(5),

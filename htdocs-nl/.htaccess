@@ -1,0 +1,25 @@
+# Beveiliging van de hoofdmap (Apache). Werkt ook op InfinityFree.
+# Let op: 'php -S' (lokaal testen) negeert dit bestand; op de echte server geldt het wel.
+
+# Nooit bereikbaar: .git, .svn, .env, .idea, .vscode (map of bestand)
+<IfModule mod_alias.c>
+    RedirectMatch 404 /\.(git|svn|hg|env|idea|vscode)(/|$)
+</IfModule>
+
+# Nooit bereikbaar: verborgen bestanden, back-ups, dumps, logs, archieven en testpagina's
+<FilesMatch "(^\.|~$|\.(bak|old|orig|swp|sql|sqlite|db|log|zip|gz|tgz|tar|7z|rar|ini|sh|md)$|^test_.*\.php$)">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# Extra browserbeveiliging
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>

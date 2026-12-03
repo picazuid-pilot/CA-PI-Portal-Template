@@ -15,8 +15,8 @@ $eigenUserId = $_SESSION['user_id'];
 <title>Planning &amp; Agenda — <?= htmlspecialchars(DISTRICT_NAME) ?></title>
 <link rel="stylesheet" href="style.css.php" />
 <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-<link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
-<script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+<link href="vendor/maplibre-gl.css" rel="stylesheet" />
+<script src="vendor/maplibre-gl.js"></script>
 </head>
 <body>
 <?php include __DIR__ . '/partials/topbar.php'; ?>

@@ -13,7 +13,7 @@ if (empty($_SESSION['user_id'])) {
 <title>PI Locations — <?= htmlspecialchars(DISTRICT_NAME) ?></title>
 <link rel="stylesheet" href="style.css.php" />
 <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/papaparse@5.4.1/papaparse.min.js"></script>
+<script src="vendor/papaparse.min.js"></script>
 </head>
 <body>
 <?php include __DIR__ . '/partials/topbar.php'; ?>
