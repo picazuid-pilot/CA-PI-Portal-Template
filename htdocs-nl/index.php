@@ -51,6 +51,7 @@ if (empty($_SESSION['user_id'])) {
         <a class="sub-btn" href="voorlichting.php?tab=agenda">Gezamenlijke agenda</a>
         <a class="sub-btn" href="voorlichting.php?tab=voorlichting">Voorlichting</a>
         <a class="sub-btn" href="voorlichting.php?tab=todo">To-Do</a>
+        <a class="sub-btn" href="voorlichting.php?tab=reserveren">Reserveren</a>
       </div>
     </div>
 

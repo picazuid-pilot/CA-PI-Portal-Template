@@ -51,6 +51,7 @@ if (empty($_SESSION['user_id'])) {
         <a class="sub-btn" href="outreach.php?tab=agenda">Shared calendar</a>
         <a class="sub-btn" href="outreach.php?tab=voorlichting">Outreach</a>
         <a class="sub-btn" href="outreach.php?tab=todo">To-do</a>
+        <a class="sub-btn" href="outreach.php?tab=reserveren">Reserve</a>
       </div>
     </div>
 
