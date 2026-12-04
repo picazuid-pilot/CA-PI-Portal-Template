@@ -183,6 +183,21 @@ window.addEventListener('beforeunload', e => { if (gewijzigd && !vergrendeld) { 
 function getPad(o, pad) { return pad.split('.').reduce((a, k) => (a == null ? a : a[k]), o); }
 function setPad(o, pad, w) { const d = pad.split('.'); const l = d.pop(); const t = d.reduce((a, k) => a[k], o); t[l] = w; }
 
+// ---------- Kleuren: kiezer + kleurcode ----------
+let kleurTeller = 0; const kleurCb = {};
+function kleurHtml(w, cb, leeg) {
+  const id = 'k' + (++kleurTeller); kleurCb[id] = cb; const dis = vergrendeld ? 'disabled' : '';
+  return `<span style="display:inline-flex; gap:6px; align-items:center;"><input type="color" id="${id}c" ${dis} value="${esc(w || '#ffffff')}" oninput="kleurPick('${id}', this.value)">
+    <input type="text" id="${id}t" ${dis} value="${esc(w || '')}" placeholder="#00594f" maxlength="7" style="width:92px;" oninput="kleurTik('${id}', this.value)">${leeg ? ` <button class="secondary" ${dis} onclick="kleurPick('${id}', '')">None</button>` : ''}</span>`;
+}
+function kleurPick(id, v) { const t = document.getElementById(id + 't'); if (t) t.value = v; kleurCb[id](v); }
+function kleurTik(id, v) {
+  v = v.trim(); if (v && v[0] !== '#') v = '#' + v;
+  if (/^#[0-9a-fA-F]{3}$/.test(v)) v = '#' + v.slice(1).split('').map(c => c + c).join('');
+  if (!/^#[0-9a-fA-F]{6}$/.test(v)) return;
+  v = v.toLowerCase(); const c = document.getElementById(id + 'c'); if (c) c.value = v; kleurCb[id](v);
+}
+
 // ---------- Blocks ----------
 function maakPalet() {
   $('mb-pal').innerHTML = Object.entries(TYPES).map(([t, d]) => `<button class="secondary" draggable="true" ondragstart="sleepStartNieuw(event,'${t}')" ondragend="sleepEinde()" onclick="voegToe('${t}')"><span style="display:inline-block;width:22px;">${d.icoon}</span> ${esc(d.naam)}</button>`).join('');
@@ -209,7 +224,7 @@ function veldHtml(i, f, b) {
   if (soort === 'tekst') inv = `<input type="text" ${dis} value="${esc(w)}" oninput="wijzig(${i},${pad},this.value)">`;
   else if (soort === 'url') inv = `<input type="url" ${dis} value="${esc(w)}" placeholder="https://" oninput="wijzig(${i},${pad},this.value)">`;
   else if (soort === 'schuif') inv = `<input type="range" ${dis} min="10" max="100" step="5" value="${esc(w ?? 100)}" style="width:80%;" oninput="this.nextElementSibling.textContent=this.value+' %'; wijzig(${i},${pad},this.value)"> <span>${esc(w ?? 100)} %</span>`;
-  else if (soort === 'kleurblok') inv = `<input type="color" ${dis} value="${esc(w || '#ffffff')}" oninput="wijzig(${i},${pad},this.value)"> <button class="secondary" ${dis} onclick="wijzig(${i},${pad},'',true)">None</button> <span class="mb-hint">${w ? esc(w) : ''}</span>`;
+  else if (soort === 'kleurblok') inv = kleurHtml(w, v => wijzig(i, sleutel, v), true);
   else if (soort === 'getal') inv = `<input type="number" ${dis} min="8" max="100" value="${esc(w)}" oninput="wijzig(${i},${pad},this.value)">`;
   else if (soort === 'tekstvlak') inv = `<textarea ${dis} oninput="wijzig(${i},${pad},this.value)">${esc(w)}</textarea><div class="mb-hint">**bold**, [link text](https://address), lines starting with “- ” become a bullet list, blank line = new paragraph.</div>`;
   else if (soort === 'uitlijning') inv = `<select ${dis} onchange="wijzig(${i},${pad},this.value)">${[['left', 'Left'], ['center', 'Center'], ['right', 'Right']].map(([v, n]) => `<option value="${v}" ${w === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
@@ -304,7 +319,7 @@ async function uploadLogo(inp) {
 // ---------- House style ----------
 function tekenHuisstijl() {
   const h = mail.huisstijl, dis = vergrendeld ? 'disabled' : '';
-  $('tab-huisstijl').innerHTML = KLEUREN.map(([k, n]) => `<div class="mb-veld" style="display:flex; align-items:center; gap:8px;"><input type="color" ${dis} value="${esc(h[k])}" oninput="mail.huisstijl['${k}']=this.value; markeerWijziging()"><label style="margin:0;">${n}</label></div>`).join('')
+  $('tab-huisstijl').innerHTML = KLEUREN.map(([k, n]) => `<div class="mb-veld" style="display:flex; align-items:center; gap:8px;">${kleurHtml(h[k], v => { mail.huisstijl[k] = v; markeerWijziging(); }, false)}<label style="margin:0;">${n}</label></div>`).join('')
     + `<div class="mb-veld"><label>Font</label><select ${dis} onchange="mail.huisstijl.lettertype=this.value; markeerWijziging()">${Object.entries(LETTERTYPEN).map(([v, n]) => `<option value="${v}" ${h.lettertype === v ? 'selected' : ''}>${n}</option>`).join('')}</select><div class="mb-hint">Only fonts that work in every email program.</div></div>`
     + `<div class="mb-veld"><label>Logo at the top</label>${afbeeldingVeld(h.logo || '', "mail.huisstijl.logo=this.value; markeerWijziging()", 'uploadLogo(this)')}</div>`
     + `<div class="mb-veld"><label>Logo width (px)</label><input type="number" ${dis} min="40" max="400" value="${esc(h.logoBreedte)}" oninput="mail.huisstijl.logoBreedte=Number(this.value); markeerWijziging()"></div>`
