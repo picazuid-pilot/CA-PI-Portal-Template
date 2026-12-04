@@ -10,8 +10,8 @@ This repository is a **template**: it was extracted from a real, working distric
 
 ---
 
-<img width="920" height="492" alt="Screenshot from 2026-09-13 15-45-30" src="https://github.com/user-attachments/assets/5ed6991a-2ada-4538-9689-eec3ada1abc4" />
-<img width="920" height="492" alt="Screenshot from 2026-09-13 15-45-52" src="https://github.com/user-attachments/assets/e92fcf1d-755c-49cd-a0d8-32bb3c83719e" />
+<img width="460" height="246" alt="Screenshot from 2026-09-13 15-45-30" src="https://github.com/user-attachments/assets/5ed6991a-2ada-4538-9689-eec3ada1abc4" />
+<img width="460" height="246" alt="Screenshot from 2026-09-13 15-45-52" src="https://github.com/user-attachments/assets/e92fcf1d-755c-49cd-a0d8-32bb3c83719e" />
 
 Screenshots from the Dutch Portal:
 <img width="960" height="540" alt="dashboard" src="https://github.com/user-attachments/assets/f5ff034a-7c85-44e4-9c47-d337b81e1436" />
