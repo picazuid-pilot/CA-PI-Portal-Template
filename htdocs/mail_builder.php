@@ -188,9 +188,13 @@ let kleurTeller = 0; const kleurCb = {};
 function kleurHtml(w, cb, leeg) {
   const id = 'k' + (++kleurTeller); kleurCb[id] = cb; const dis = vergrendeld ? 'disabled' : '';
   return `<span style="display:inline-flex; gap:6px; align-items:center;"><input type="color" id="${id}c" ${dis} value="${esc(w || '#ffffff')}" oninput="kleurPick('${id}', this.value)">
-    <input type="text" id="${id}t" ${dis} value="${esc(w || '')}" placeholder="#00594f" maxlength="7" style="width:92px;" oninput="kleurTik('${id}', this.value)">${leeg ? ` <button class="secondary" ${dis} onclick="kleurPick('${id}', '')">None</button>` : ''}</span>`;
+    <input type="text" id="${id}t" ${dis} value="${esc(w || '')}" placeholder="#00594f" maxlength="7" style="width:92px;" oninput="kleurTik('${id}', this.value)">${leeg ? ` <button class="secondary" ${dis} onclick="kleurPick('${id}', '')">None</button>` : ''}<br><span style="display:inline-flex; gap:4px; flex-wrap:wrap; margin-top:4px;">${kleurSnel().map(c => `<button type="button" ${dis} title="${c}" onclick="kleurPick('${id}', '${c}')" style="width:20px; height:20px; padding:0; border:1px solid #999; border-radius:4px; background:${c}; cursor:pointer;"></button>`).join('')}</span></span>`;
 }
-function kleurPick(id, v) { const t = document.getElementById(id + 't'); if (t) t.value = v; kleurCb[id](v); }
+function kleurSnel() {
+  const uit = []; Object.values(mail.huisstijl || {}).concat(['#ffffff', '#f2f2f2', '#000000', '#1a7f3c', '#00594f']).forEach(c => { if (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) && !uit.includes(c.toLowerCase())) uit.push(c.toLowerCase()); });
+  return uit.slice(0, 14);
+}
+function kleurPick(id, v) { const t = document.getElementById(id + 't'); if (t) t.value = v; const c = document.getElementById(id + 'c'); if (c && v) c.value = v; kleurCb[id](v); }
 function kleurTik(id, v) {
   v = v.trim(); if (v && v[0] !== '#') v = '#' + v;
   if (/^#[0-9a-fA-F]{3}$/.test(v)) v = '#' + v.slice(1).split('').map(c => c + c).join('');
