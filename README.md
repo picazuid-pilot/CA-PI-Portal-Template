@@ -14,17 +14,17 @@ This repository is a **template**: it was extracted from a real, working distric
 <img width="460" height="246" alt="Screenshot from 2026-09-13 15-45-52" src="https://github.com/user-attachments/assets/e92fcf1d-755c-49cd-a0d8-32bb3c83719e" />
 
 Screenshots from the Dutch Portal:
-<img width="960" height="540" alt="dashboard" src="https://github.com/user-attachments/assets/f5ff034a-7c85-44e4-9c47-d337b81e1436" />
-<img width="960" height="540" alt="finance" src="https://github.com/user-attachments/assets/3f0cede7-e6c6-4e6b-9ac1-6dbecd15b6d4" />
-<img width="960" height="540" alt="leveranciersvergelijking" src="https://github.com/user-attachments/assets/ced21ea2-ed5b-4f6d-8580-78c0b93f2479" />
-<img width="960" height="540" alt="funding" src="https://github.com/user-attachments/assets/f17b8ed1-9ccb-4a16-92ec-b0b113b26e86" />
-<img width="960" height="540" alt="accounting" src="https://github.com/user-attachments/assets/d52ffed9-bc86-4574-bd6e-2957b43260fd" />
-<img width="960" height="540" alt="reserveren" src="https://github.com/user-attachments/assets/54afe792-a161-4b14-9da7-cf6de10a021a" />
-<img width="960" height="540" alt="mailcampagne" src="https://github.com/user-attachments/assets/faaf26c6-68c8-45f6-a1b4-dd5ff00cc963" />
-<img width="960" height="540" alt="filelinking" src="https://github.com/user-attachments/assets/ec1b86ff-00bf-4511-9986-069f08683a0f" />
-<img width="960" height="540" alt="agenda" src="https://github.com/user-attachments/assets/ac98fa7c-e256-4163-b3ca-3151294d0baa" />
-<img width="960" height="540" alt="voorraad" src="https://github.com/user-attachments/assets/b902afe7-a20c-4914-9fba-bf3598aef24d" />
-<img width="960" height="540" alt="servicediscriptions" src="https://github.com/user-attachments/assets/32f3b3c8-20a1-4c08-afd2-a2a29dc8bc9b" />
+<img width="480" height="270" alt="dashboard" src="https://github.com/user-attachments/assets/f5ff034a-7c85-44e4-9c47-d337b81e1436" />
+<img width="480" height="270" alt="finance" src="https://github.com/user-attachments/assets/3f0cede7-e6c6-4e6b-9ac1-6dbecd15b6d4" />
+<img width="480" height="270" alt="leveranciersvergelijking" src="https://github.com/user-attachments/assets/ced21ea2-ed5b-4f6d-8580-78c0b93f2479" />
+<img width="480" height="270" alt="funding" src="https://github.com/user-attachments/assets/f17b8ed1-9ccb-4a16-92ec-b0b113b26e86" />
+<img width="480" height="270" alt="accounting" src="https://github.com/user-attachments/assets/d52ffed9-bc86-4574-bd6e-2957b43260fd" />
+<img width="480" height="270" alt="reserveren" src="https://github.com/user-attachments/assets/54afe792-a161-4b14-9da7-cf6de10a021a" />
+<img width="480" height="270" alt="mailcampagne" src="https://github.com/user-attachments/assets/faaf26c6-68c8-45f6-a1b4-dd5ff00cc963" />
+<img width="480" height="270" alt="filelinking" src="https://github.com/user-attachments/assets/ec1b86ff-00bf-4511-9986-069f08683a0f" />
+<img width="480" height="270" alt="agenda" src="https://github.com/user-attachments/assets/ac98fa7c-e256-4163-b3ca-3151294d0baa" />
+<img width="480" height="270" alt="voorraad" src="https://github.com/user-attachments/assets/b902afe7-a20c-4914-9fba-bf3598aef24d" />
+<img width="480" height="270" alt="servicediscriptions" src="https://github.com/user-attachments/assets/32f3b3c8-20a1-4c08-afd2-a2a29dc8bc9b" />
 
 
 ## What this portal does
