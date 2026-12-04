@@ -720,7 +720,7 @@ async function laadAanvragen() {
     if (magBewerken) acties += `<button class="secondary" onclick="openAanvraagForm(${escapeHtml(JSON.stringify(a.type))}, ${escapeHtml(JSON.stringify(a))})">Edit</button> `;
     if (isFinancien && a.status === 'open') acties += `<button class="secondary" onclick="openBesluitForm(${escapeHtml(JSON.stringify(a))})">Review</button> `;
     if (isEigen && a.status === 'goedgekeurd' && !a.betaalgegevens) acties += `<button class="secondary" onclick="openBetaalgegevensForm(${escapeHtml(JSON.stringify(a))})">Submit payment details</button> `;
-    if (isFinancien && a.status === 'goedgekeurd' && a.betaalgegevens) acties += `<button class="primary" onclick="markeerUitbetaald('${a.id}')">Mark as paid</button> `;
+    if (isFinancien && a.status === 'goedgekeurd') acties += `<button class="primary" onclick="markeerUitbetaald('${a.id}')">Mark as paid</button> `;
     if (isFinancien) acties += `<button class="secondary" onclick="verwijderAanvraag('${a.id}')">✕</button>`;
 
     return `<tr>
