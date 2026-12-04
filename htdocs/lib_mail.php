@@ -13,8 +13,9 @@
 if (!defined('LAPOSTA_API_BASE')) define('LAPOSTA_API_BASE', 'https://api.laposta.org/v2');
 
 const MAIL_MAX_BLOKKEN = 60;
-const MAIL_BLOK_TYPES = ['titel', 'tekst', 'afbeelding', 'tekstafbeelding', 'kolommen', 'knop', 'lijn', 'filmpje', 'sociaal', 'witruimte'];
+const MAIL_BLOK_TYPES = ['titel', 'tekst', 'afbeelding', 'tekstafbeelding', 'kolommen', 'knop', 'lijn', 'filmpje', 'sociaal', 'witruimte', 'standaard'];
 const MAIL_LETTERTYPES = [
+    'opensans' => "'Open Sans', Arial, Helvetica, sans-serif",
     'arial'    => 'Arial, Helvetica, sans-serif',
     'verdana'  => 'Verdana, Geneva, sans-serif',
     'tahoma'   => 'Tahoma, Geneva, sans-serif',
@@ -72,7 +73,7 @@ function mail_uitlijning($u) { return in_array($u, ['left', 'center', 'right'], 
 
 function mail_huisstijl_schoon($h) {
     $h = is_array($h) ? $h : [];
-    $lt = (string)($h['lettertype'] ?? 'arial');
+    $lt = (string)($h['lettertype'] ?? 'opensans');
     $basis = defined('COLOR_PRIMARY') ? mail_kleur(COLOR_PRIMARY, '#00594f') : '#00594f';
     return [
         'achtergrond' => mail_kleur($h['achtergrond'] ?? null, $basis),
@@ -82,7 +83,8 @@ function mail_huisstijl_schoon($h) {
         'knop'        => mail_kleur($h['knop'] ?? null, $basis),
         'knoptekst'   => mail_kleur($h['knoptekst'] ?? null, '#ffffff'),
         'link'        => mail_kleur($h['link'] ?? null, $basis),
-        'lettertype'  => isset(MAIL_LETTERTYPES[$lt]) ? $lt : 'arial',
+        'lettertype'  => isset(MAIL_LETTERTYPES[$lt]) ? $lt : 'opensans',
+        'eigenFont'   => preg_match('/^[A-Za-z0-9 ]{2,40}$/', (string)($h['eigenFont'] ?? '')) ? trim((string)$h['eigenFont']) : '',
         'logo'        => mail_afbeelding_bron($h['logo'] ?? ''),
         'logoBreedte' => max(40, min(400, (int)($h['logoBreedte'] ?? 160))),
         'voettekst'   => mail_tekst($h['voettekst'] ?? '', 500),
@@ -126,6 +128,8 @@ function mail_blok_schoon($b) {
             foreach (array_keys(MAIL_NETWERKEN) as $n) $l[$n] = mail_url($bron[$n] ?? '', ['http', 'https']);
             return ['type' => $type, 'links' => $l, 'uitlijning' => mail_uitlijning($b['uitlijning'] ?? 'center')];
         }
+        case 'standaard':
+            return ['type' => $type, 'soort' => in_array($b['soort'] ?? '', ['slogan_tm', 'slogan_r', 'traditie6', 'disclaimer', 'eigen'], true) ? $b['soort'] : 'eigen', 'taal' => mail_een_regel($b['taal'] ?? '', 5), 'tekst' => mail_tekst($b['tekst'] ?? '', 3000), 'uitlijning' => mail_uitlijning($b['uitlijning'] ?? 'center')];
         case 'witruimte':
             return ['type' => $type, 'hoogte' => max(8, min(100, (int)($b['hoogte'] ?? 24)))];
     }
@@ -135,10 +139,76 @@ function mail_blokken_schoon($lijst) {
     $uit = [];
     foreach (is_array($lijst) ? $lijst : [] as $b) {
         $s = mail_blok_schoon($b);
-        if ($s) { $s['achtergrond'] = (is_array($b) && isset($b['achtergrond']) && is_string($b['achtergrond']) && preg_match('/^#[0-9a-fA-F]{6}$/', $b['achtergrond'])) ? strtolower($b['achtergrond']) : ''; $uit[] = $s; }
+        if ($s) {
+            foreach (['achtergrond', 'kleur', 'knopkleur', 'knoptekstkleur'] as $kv) $s[$kv] = (isset($b[$kv]) && is_string($b[$kv]) && preg_match('/^#[0-9a-fA-F]{6}$/', $b[$kv])) ? strtolower($b[$kv]) : '';
+            $uit[] = $s;
+        }
         if (count($uit) >= MAIL_MAX_BLOKKEN) break;
     }
     return $uit;
+}
+
+// ---- Font ---------------------------------------------------------------
+
+/** CSS font stack: custom Google font (letters/digits/spaces only) or one of the fixed choices. */
+function mail_font_stack($hs) {
+    if (($hs['eigenFont'] ?? '') !== '') return "'" . $hs['eigenFont'] . "', Arial, Helvetica, sans-serif";
+    return MAIL_LETTERTYPES[$hs['lettertype']] ?? MAIL_LETTERTYPES['opensans'];
+}
+/** <link> to Google Fonts for Open Sans or the custom font (email programs that do not show web fonts fall back to Arial). */
+function mail_font_link($hs) {
+    if (($hs['eigenFont'] ?? '') !== '') return '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=' . str_replace(' ', '+', $hs['eigenFont']) . '&amp;display=swap">';
+    if (($hs['lettertype'] ?? '') === 'opensans') return '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&amp;display=swap">';
+    return '';
+}
+
+// ---- C.A. logos (logo-finder) ----------------------------------------------------
+
+function mail_logo_basis() { return defined('MAIL_LOGO_BASE') ? MAIL_LOGO_BASE : 'https://raw.githubusercontent.com/CAWSCIT/logo-finder/main/public/img/'; }
+function mail_logo_catalogus() { $l = include __DIR__ . '/lib_mail_logos.php'; return is_array($l) ? $l : []; }
+
+/**
+ * Fetches a logo from the catalog, shrinks it (max. 800 px wide, aspect ratio unchanged) and stores it
+ * under a fixed name (md5 of the file name) in mail_afbeeldingen/. Returns [src, error].
+ */
+function mail_logo_importeren($naam) {
+    if (!in_array($naam, mail_logo_catalogus(), true)) return [null, 'This logo is not in the catalog.'];
+    $dir = mail_afbeeldingen_dir();
+    if (!is_dir($dir)) @mkdir($dir, 0775, true);
+    $bestandsnaam = md5($naam) . '.png';
+    if (is_file($dir . '/' . $bestandsnaam)) return ['mail_afbeeldingen/' . $bestandsnaam, null];
+    $url = mail_logo_basis() . rawurlencode($naam);
+    $data = false;
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 40, CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3, CURLOPT_MAXFILESIZE => 6 * 1024 * 1024]);
+        $data = curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        curl_close($ch);
+        if ($code !== 200) $data = false;
+    } else {
+        $data = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 40]]));
+    }
+    if (!is_string($data) || strlen($data) > 6 * 1024 * 1024 || substr($data, 0, 8) !== "\x89PNG\r\n\x1a\n") return [null, 'The logo could not be fetched. Try again later.'];
+    if (function_exists('imagecreatefromstring') && function_exists('imagepng')) {
+        $im = @imagecreatefromstring($data);
+        if ($im) {
+            $w = imagesx($im); $h = imagesy($im);
+            if ($w > 800) {
+                $nh = (int)round($h * 800 / $w);
+                $nw = imagecreatetruecolor(800, $nh);
+                imagealphablending($nw, false); imagesavealpha($nw, true);
+                imagefill($nw, 0, 0, imagecolorallocatealpha($nw, 0, 0, 0, 127));
+                imagecopyresampled($nw, $im, 0, 0, 0, 0, 800, $nh, $w, $h);
+                ob_start(); imagepng($nw, null, 8); $kleiner = ob_get_clean();
+                if ($kleiner) $data = $kleiner;
+                imagedestroy($nw);
+            }
+            imagedestroy($im);
+        }
+    }
+    if (@file_put_contents($dir . '/' . $bestandsnaam, $data) === false) return [null, 'Saving the logo failed.'];
+    return ['mail_afbeeldingen/' . $bestandsnaam, null];
 }
 
 // ---- Rendering ------------------------------------------------------------------
@@ -200,7 +270,11 @@ function mail_youtube_id($url) {
 
 /** Optional per-block background colour around the block's row. */
 function mail_blok_html($b, $stijl) {
-    $h = mail_blok_html_basis($b, $stijl);
+    $st = $stijl;
+    if (!empty($b['kleur'])) { $st['tekst'] = $st['titel'] = $st['link'] = $b['kleur']; }
+    if (!empty($b['knopkleur'])) $st['knop'] = $b['knopkleur'];
+    if (!empty($b['knoptekstkleur'])) $st['knoptekst'] = $b['knoptekstkleur'];
+    $h = mail_blok_html_basis($b, $st);
     $bg = $b['achtergrond'] ?? '';
     if ($h === '' || !preg_match('/^#[0-9a-f]{6}$/', $bg)) return $h;
     $h = preg_replace('/^<tr><td /', '<tr><td bgcolor="' . $bg . '" ', $h, 1);
@@ -273,6 +347,10 @@ function mail_blok_html_basis($b, $stijl) {
             if (!$delen) return '';
             return '<tr><td style="' . $pad . 'font-family:' . $font . ';font-size:15px;text-align:' . $b['uitlijning'] . ';">' . implode(' &nbsp;·&nbsp; ', $delen) . '</td></tr>';
         }
+        case 'standaard': {
+            if ($b['tekst'] === '') return '';
+            return '<tr><td style="' . $pad . 'font-family:' . $font . ';font-size:12px;line-height:1.5;color:' . $stijl['tekst'] . ';text-align:' . $b['uitlijning'] . ';">' . nl2br(mail_e($b['tekst'])) . '</td></tr>';
+        }
         case 'witruimte':
             return '<tr><td style="height:' . (int)$b['hoogte'] . 'px;line-height:' . (int)$b['hoogte'] . 'px;font-size:0;">&nbsp;</td></tr>';
     }
@@ -282,9 +360,10 @@ function mail_blok_html_basis($b, $stijl) {
 /** Full HTML of the email. $mail = stored or (sanitised) draft. */
 function mail_render($mail) {
     $hs = mail_huisstijl_schoon($mail['huisstijl'] ?? []);
-    $hs['font'] = MAIL_LETTERTYPES[$hs['lettertype']];
+    $hs['font'] = mail_font_stack($hs);
     $rijen = '';
-    foreach (mail_blokken_schoon($mail['blokken'] ?? []) as $b) $rijen .= mail_blok_html($b, $hs);
+    $laatsteBg = '';
+    foreach (mail_blokken_schoon($mail['blokken'] ?? []) as $b) { $r = mail_blok_html($b, $hs); if ($r !== '') $laatsteBg = $b['achtergrond'] ?? ''; $rijen .= $r; }
     if ($rijen === '') $rijen = '<tr><td style="padding:40px 30px;font-family:' . $hs['font'] . ';color:#8a9390;text-align:center;">Add blocks to build your email.</td></tr>';
     $logo = '';
     if ($hs['logo'] !== '') {
@@ -294,12 +373,12 @@ function mail_render($mail) {
     $voorbeeld = mail_een_regel($mail['voorbeeldtekst'] ?? '', 120);
     $pre = $voorbeeld !== '' ? '<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:' . $hs['achtergrond'] . ';">' . mail_e($voorbeeld) . '</div>' : '';
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-        . '<title>' . mail_e($mail['onderwerp'] ?? '') . '</title>'
+        . '<title>' . mail_e($mail['onderwerp'] ?? '') . '</title>' . mail_font_link($hs)
         . '<style>body{margin:0;padding:0;}img{-ms-interpolation-mode:bicubic;}a{word-wrap:break-word;}@media only screen and (max-width:620px){.hoofd{width:100%!important;}.kol{display:block!important;width:100%!important;padding:0 0 16px 0!important;}}</style>'
         . '</head><body style="margin:0;padding:0;background:' . $hs['achtergrond'] . ';">' . $pre
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="' . $hs['achtergrond'] . '" style="background:' . $hs['achtergrond'] . ';"><tr><td align="center" style="padding:24px 10px;">'
         . '<table role="presentation" class="hoofd" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:100%;">' . $logo
-        . '<tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="' . $hs['kaart'] . '" style="background:' . $hs['kaart'] . ';border-radius:4px;">' . $rijen . '<tr><td style="height:18px;font-size:0;line-height:0;">&nbsp;</td></tr></table></td></tr>'
+        . '<tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="' . $hs['kaart'] . '" style="background:' . $hs['kaart'] . ';border-radius:4px;">' . $rijen . '<tr><td' . ($laatsteBg !== '' ? ' bgcolor="' . $laatsteBg . '" style="background:' . $laatsteBg . ';height:18px;font-size:0;line-height:0;"' : ' style="height:18px;font-size:0;line-height:0;"') . '>&nbsp;</td></tr></table></td></tr>'
         . $voet . '</table></td></tr></table></body></html>';
 }
 

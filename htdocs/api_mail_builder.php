@@ -145,6 +145,25 @@ switch ($action) {
         break;
     }
 
+    // ---- C.A.-logo's uit de logo-finder (catalog + import) ----------------------------------
+
+    case 'mail_logos': {
+        mail_eis_bouwen();
+        respond(['logos' => mail_logo_catalogus(), 'miniatuurBasis' => mail_logo_basis() . 'thumbnail/']);
+        break;
+    }
+
+    case 'mail_logo_importeren': {
+        mail_eis_bouwen();
+        if (!rate_limit_toegestaan('mail_logo_' . current_user_slug(), 30, 600)) respond(['error' => 'Slow down — try again in a few minutes.'], 429);
+        rate_limit_registreer('mail_logo_' . current_user_slug());
+        $in = json_input();
+        [$src, $fout] = mail_logo_importeren((string)($in['naam'] ?? ''));
+        if ($fout) respond(['error' => $fout], 502);
+        respond(['src' => $src]);
+        break;
+    }
+
     // ---- Laposta connection (settings: IT only) ----------------------------------
 
     case 'mail_instellingen_get': {

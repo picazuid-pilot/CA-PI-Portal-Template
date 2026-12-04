@@ -125,6 +125,20 @@ $magInstellen = heeft_vaste_it();
   </div>
 </div>
 
+<div class="mb-modal" id="modal-logo" onclick="if(event.target===this) this.style.display='none'">
+  <div class="doos" style="width:min(820px, 96vw);">
+    <h2 style="margin-top:0;">C.A.-logo kiezen</h2>
+    <p class="mb-hint">Officiële logo's uit de C.A. Logo Finder (cawscit.github.io/logo-finder). Het gekozen logo wordt op je eigen server opgeslagen en verkleind met behoud van de verhouding. Gebruik het logo niet vervormd en zonder tekst of beeld erdoorheen (C.A. Brand Guide 2025).</p>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <div class="mb-veld"><label>Taal</label><select id="logo-taal" onchange="tekenLogos()"></select></div>
+      <div class="mb-veld"><label>Achtergrond</label><select id="logo-achter" onchange="tekenLogos()"></select></div>
+      <div class="mb-veld"><label>Lijnkleur van het logo</label><select id="logo-lijn" onchange="tekenLogos()"></select></div>
+    </div>
+    <div id="logo-status" class="mb-hint"></div>
+    <div id="logo-grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(130px, 1fr)); gap:8px; max-height:52vh; overflow:auto;"></div>
+    <div style="text-align:right; margin-top:10px;"><button class="secondary" onclick="document.getElementById('modal-logo').style.display='none'">Sluiten</button></div>
+  </div>
+</div>
 <?php if ($magInstellen): ?>
 <div class="mb-modal" id="modal-laposta" onclick="if(event.target===this) this.style.display='none'">
   <div class="doos">
@@ -168,10 +182,20 @@ const TYPES = {
   filmpje: { naam: 'Filmpje (link)', icoon: '▶', velden: [['url', 'Link naar het filmpje (YouTube e.d.)', 'url'], ['titel', 'Tekst bij de link', 'tekst']], nieuw: () => ({ url: '', titel: 'Bekijk het filmpje' }) },
   sociaal: { naam: 'Sociale media', icoon: '@', velden: [['uitlijning', 'Uitlijning', 'uitlijning']], nieuw: () => ({ links: {}, uitlijning: 'center' }) },
 };
+TYPES.standaard = { naam: 'Standaardtekst', icoon: '©', velden: [['soort', 'Soort', 'keuze', [['traditie6', '6de Traditie'], ['disclaimer', 'Disclaimer'], ['slogan_tm', 'We’re Here and We’re Free ™'], ['slogan_r', 'We’re Here and We’re Free ®'], ['eigen', 'Eigen tekst']], true], ['taal', 'Taal', 'keuze', [['nl', 'Nederlands'], ['en', 'Engels']], true], ['tekst', 'Tekst', 'tekstvlak'], ['uitlijning', 'Uitlijning', 'uitlijning']], nieuw: () => { const b = { soort: 'traditie6', taal: 'nl', tekst: '', uitlijning: 'center' }; standaardVul(b); return b; } };
+['titel', 'tekst', 'tekstafbeelding', 'kolommen', 'filmpje', 'sociaal', 'standaard'].forEach(k => TYPES[k].velden.push(['kleur', 'Tekstkleur van dit blok', 'kleurblok']));
+['knop', 'tekstafbeelding'].forEach(k => TYPES[k].velden.push(['knopkleur', 'Knopkleur', 'kleurblok'], ['knoptekstkleur', 'Tekstkleur op knop', 'kleurblok']));
 Object.values(TYPES).forEach(t => t.velden.push(['achtergrond', 'Achtergrondkleur van dit blok', 'kleurblok']));
+const TEKSTEN = {
+  slogan_tm: { nl: 'We’re Here and We’re Free ™', en: 'We’re Here and We’re Free ™' },
+  slogan_r: { nl: 'We’re Here and We’re Free ®, United States and Canada ONLY', en: 'We’re Here and We’re Free ®, United States and Canada ONLY' },
+  traditie6: { nl: 'In de geest van de 6de Traditie is C.A. niet verbonden aan kerken, sekten, politieke of hulpverlenende instanties.', en: 'In the spirit of Tradition Six, C.A. is not allied with any sect, denomination, politics, organisation or institution.' },
+  disclaimer: { nl: 'Cocaine Anonymous® is een Fellowship van, door en voor verslaafden die op zoek zijn naar herstel. Cocaine Anonymous® World Services, Inc. “C.A.”, “Cocaïne Anonymous®”, en het C.A.-logo zijn gedeponeerde handelsmerken van Cocaine Anonymous® World Services, Inc. Alle rechten voorbehouden. Alle andere rechten zijn volledig voorbehouden. Cocaïne Anonymous® is niet verbonden aan Alcoholics Anonymous® of enige andere, gelijkaardige organisatie.', en: 'Cocaine Anonymous® is a Fellowship of, by and for addicts who are seeking recovery. Cocaine Anonymous® World Services, Inc. “C.A.”, “Cocaine Anonymous®”, and the C.A. logo are registered trademarks of Cocaine Anonymous® World Services, Inc. All rights reserved. All other rights are fully reserved. Cocaine Anonymous® is not affiliated with Alcoholics Anonymous® or any other similar organization.' },
+};
+function standaardVul(b) { const t = (TEKSTEN[b.soort] || {})[b.taal]; if (t) b.tekst = t; }
 const NETWERKEN = { facebook: 'Facebook', instagram: 'Instagram', x: 'X', linkedin: 'LinkedIn', youtube: 'YouTube', website: 'Website' };
 const KLEUREN = [['achtergrond', 'Achtergrond'], ['kaart', 'Vlak met inhoud'], ['tekst', 'Tekst'], ['titel', 'Titels'], ['knop', 'Knop'], ['knoptekst', 'Tekst op knop'], ['link', 'Links']];
-const LETTERTYPEN = { arial: 'Arial', verdana: 'Verdana', tahoma: 'Tahoma', trebuchet: 'Trebuchet MS', georgia: 'Georgia', times: 'Times New Roman' };
+const LETTERTYPEN = { opensans: 'Open Sans', arial: 'Arial', verdana: 'Verdana', tahoma: 'Tahoma', trebuchet: 'Trebuchet MS', georgia: 'Georgia', times: 'Times New Roman' };
 
 let mail = { id: null, naam: '', onderwerp: '', voorbeeldtekst: '', huisstijl: {}, blokken: [], lijsten: [], uitvoerDatum: '', uitvoerTijd: '', status: 'concept' };
 let instellingen = {}, lapostaGekoppeld = false, vergrendeld = false, gewijzigd = false, openBlok = -1, sleepIndex = null, sleepNieuw = null;
@@ -187,8 +211,9 @@ function setPad(o, pad, w) { const d = pad.split('.'); const l = d.pop(); const 
 let kleurTeller = 0; const kleurCb = {};
 function kleurHtml(w, cb, leeg) {
   const id = 'k' + (++kleurTeller); kleurCb[id] = cb; const dis = vergrendeld ? 'disabled' : '';
-  return `<span style="display:inline-flex; gap:6px; align-items:center;"><input type="color" id="${id}c" ${dis} value="${esc(w || '#ffffff')}" oninput="kleurPick('${id}', this.value)">
-    <input type="text" id="${id}t" ${dis} value="${esc(w || '')}" placeholder="#00594f" maxlength="7" style="width:92px;" oninput="kleurTik('${id}', this.value)">${leeg ? ` <button class="secondary" ${dis} onclick="kleurPick('${id}', '')">Geen</button>` : ''}<br><span style="display:inline-flex; gap:4px; flex-wrap:wrap; margin-top:4px;">${kleurSnel().map(c => `<button type="button" ${dis} title="${c}" onclick="kleurPick('${id}', '${c}')" style="width:20px; height:20px; padding:0; border:1px solid #999; border-radius:4px; background:${c}; cursor:pointer;"></button>`).join('')}</span></span>`;
+  return `<div><div style="display:flex; gap:6px; align-items:center;"><input type="color" id="${id}c" ${dis} value="${esc(w || '#ffffff')}" oninput="kleurPick('${id}', this.value)" style="width:44px; height:34px; padding:2px; flex:none;">
+    <input type="text" id="${id}t" ${dis} value="${esc(w || '')}" placeholder="#00594f" maxlength="7" style="width:92px; flex:none;" oninput="kleurTik('${id}', this.value)">${leeg ? ` <button type="button" class="secondary" ${dis} onclick="kleurPick('${id}', '')">Geen</button>` : ''}</div>
+    <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:4px;">${kleurSnel().map(c => `<button type="button" ${dis} title="${c}" onclick="kleurPick('${id}', '${c}')" style="width:20px; height:20px; padding:0; border:1px solid #999; border-radius:4px; background:${c}; cursor:pointer;"></button>`).join('')}</div></div>`;
 }
 function kleurSnel() {
   const uit = []; Object.values(mail.huisstijl || {}).concat(['#ffffff', '#f2f2f2', '#000000', '#1a7f3c', '#00594f']).forEach(c => { if (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) && !uit.includes(c.toLowerCase())) uit.push(c.toLowerCase()); });
@@ -204,7 +229,7 @@ function kleurTik(id, v) {
 
 // ---------- Blokken ----------
 function maakPalet() {
-  $('mb-pal').innerHTML = Object.entries(TYPES).map(([t, d]) => `<button class="secondary" draggable="true" ondragstart="sleepStartNieuw(event,'${t}')" ondragend="sleepEinde()" onclick="voegToe('${t}')"><span style="display:inline-block;width:22px;">${d.icoon}</span> ${esc(d.naam)}</button>`).join('');
+  $('mb-pal').innerHTML = Object.entries(TYPES).map(([t, d]) => `<button class="secondary" draggable="true" ondragstart="sleepStartNieuw(event,'${t}')" ondragend="sleepEinde()" onclick="voegToe('${t}')"><span style="display:inline-block;width:22px;">${d.icoon}</span> ${esc(d.naam)}</button>`).join('') + `<button class="secondary" onclick="openLogoKiezer('blok')"><span style="display:inline-block;width:22px;">🏷</span> C.A.-logo</button>`;
 }
 function voegToe(type, index = null) {
   if (vergrendeld) return;
@@ -276,6 +301,7 @@ function wijzig(i, pad, w, hertekenen = false) {
   const b = mail.blokken[i];
   if (pad === 'niveau' || pad === 'aantal' || pad === 'hoogte' || pad === 'breedte') w = Number(w);
   setPad(b, pad, w);
+  if (b.type === 'standaard' && (pad === 'soort' || pad === 'taal')) standaardVul(b);
   if (hertekenen) tekenBlokken();
   markeerWijziging();
 }
@@ -320,12 +346,51 @@ async function uploadLogo(inp) {
   catch (e) { melding(e.message, 'fout'); }
 }
 
+// ---------- C.A.-logo's ----------
+const LOGO_TALEN = {"Chinese": "Chinees", "Danish": "Deens", "Dutch": "Nederlands", "English": "Engels", "Farsi": "Farsi", "French": "Frans", "French Canadian": "Frans (Canada)", "Gaelic": "Gaelic", "German": "Duits", "Italian": "Italiaans", "Norwegian": "Noors", "Polish": "Pools", "Portuguese": "Portugees", "Russian": "Russisch", "Spanish": "Spaans", "Swedish": "Zweeds", "Thai": "Thai", "Welsh": "Welsh"}, LOGO_BG = {"Green": "Groen", "White": "Wit", "Transparent": "Doorzichtig"}, LOGO_LN = {"Green": "Groen", "White": "Wit", "Black": "Zwart"};
+let logoData = null, logoModus = 'blok', logoZicht = [];
+function logoSplits(n) { const p = n.replace(/\.png$/, '').replace(/\.pdf$/, '').split(' - '); return { naam: n, taal: p[0], lijn: (p[1] || '').replace(' Outline', ''), achtergrond: (p[2] || '').replace(' Background', ''), variant: p[3] || '' }; }
+function vulKeuze(id, waarden, namen, alle, kies) {
+  $(id).innerHTML = (alle ? `<option value="">Alle</option>` : '') + waarden.map(w => `<option value="${esc(w)}" ${w === kies ? 'selected' : ''}>${esc(namen[w] || w)}</option>`).join('');
+}
+async function openLogoKiezer(modus) {
+  logoModus = modus; $('modal-logo').style.display = 'flex'; $('logo-status').textContent = '';
+  if (!logoData) {
+    $('logo-grid').textContent = 'Laden…';
+    const r = await api('mail_logos');
+    if (!r.ok) { $('logo-grid').textContent = r.data.error || 'Loading failed.'; return; }
+    logoData = { lijst: r.data.logos.map(logoSplits), basis: r.data.miniatuurBasis };
+    const uniek = k => [...new Set(logoData.lijst.map(l => l[k]))];
+    vulKeuze('logo-taal', uniek('taal').sort(), LOGO_TALEN, false, 'Dutch');
+    vulKeuze('logo-achter', uniek('achtergrond'), LOGO_BG, true, '');
+    vulKeuze('logo-lijn', uniek('lijn'), LOGO_LN, true, '');
+  }
+  tekenLogos();
+}
+function tekenLogos() {
+  const t = $('logo-taal').value, a = $('logo-achter').value, l = $('logo-lijn').value;
+  logoZicht = logoData.lijst.filter(x => x.taal === t && (!a || x.achtergrond === a) && (!l || x.lijn === l));
+  $('logo-grid').innerHTML = logoZicht.map((x, i) => `<button class="secondary" style="padding:6px; text-align:center;" onclick="logoKies(${i})" title="${esc(x.naam)}"><span style="display:block; background:#9aa3a0; border-radius:4px; padding:4px;"><img src="${esc(logoData.basis + encodeURIComponent(x.naam))}" alt="" loading="lazy" style="width:100%; height:auto; display:block;"></span><span class="mb-hint" style="display:block;">${esc((LOGO_LN[x.lijn] || x.lijn) + ' · ' + (LOGO_BG[x.achtergrond] || x.achtergrond) + ' · ' + x.variant)}</span></button>`).join('') || '<span class="mb-hint">Geen logo\'s gevonden.</span>';
+}
+async function logoKies(i) {
+  const x = logoZicht[i]; if (!x) return;
+  $('logo-status').textContent = 'Logo ophalen…';
+  const r = await post('mail_logo_importeren', { naam: x.naam });
+  if (!r.ok) { $('logo-status').textContent = r.data.error || 'Failed.'; return; }
+  if (logoModus === 'blok') {
+    mail.blokken.push({ type: 'afbeelding', src: r.data.src, alt: 'C.A. logo (' + (LOGO_TALEN[x.taal] || x.taal) + ')', link: '', volledig: false, breedte: 40, uitlijning: 'center', achtergrond: '', kleur: '', knopkleur: '', knoptekstkleur: '' });
+    openBlok = mail.blokken.length - 1; tekenBlokken();
+  } else { mail.huisstijl.logo = r.data.src; tekenHuisstijl(); }
+  markeerWijziging(); $('modal-logo').style.display = 'none';
+}
+
 // ---------- Huisstijl ----------
 function tekenHuisstijl() {
   const h = mail.huisstijl, dis = vergrendeld ? 'disabled' : '';
-  $('tab-huisstijl').innerHTML = KLEUREN.map(([k, n]) => `<div class="mb-veld" style="display:flex; align-items:center; gap:8px;">${kleurHtml(h[k], v => { mail.huisstijl[k] = v; markeerWijziging(); }, false)}<label style="margin:0;">${n}</label></div>`).join('')
+  $('tab-huisstijl').innerHTML = KLEUREN.map(([k, n]) => `<div class="mb-veld"><label>${n}</label>${kleurHtml(h[k], v => { mail.huisstijl[k] = v; markeerWijziging(); }, false)}</div>`).join('')
     + `<div class="mb-veld"><label>Lettertype</label><select ${dis} onchange="mail.huisstijl.lettertype=this.value; markeerWijziging()">${Object.entries(LETTERTYPEN).map(([v, n]) => `<option value="${v}" ${h.lettertype === v ? 'selected' : ''}>${n}</option>`).join('')}</select><div class="mb-hint">Alleen lettertypen die in elk e-mailprogramma werken.</div></div>`
-    + `<div class="mb-veld"><label>Logo bovenaan</label>${afbeeldingVeld(h.logo || '', "mail.huisstijl.logo=this.value; markeerWijziging()", 'uploadLogo(this)')}</div>`
+    + `<div class="mb-veld"><label>Ander lettertype (naam uit Google Fonts, bijv. Lato)</label><input type="text" ${dis} maxlength="40" value="${esc(h.eigenFont || '')}" oninput="mail.huisstijl.eigenFont=this.value; markeerWijziging()"><div class="mb-hint">Leeg laten = het lettertype hierboven. Niet elk e-mailprogramma toont web-lettertypen (Gmail soms niet); dan wordt Arial gebruikt.</div></div>`
+    + `<div class="mb-veld"><label>Logo bovenaan <button class="secondary" ${dis} onclick="openLogoKiezer('huisstijl')" style="padding:2px 8px;">C.A.-logo kiezen</button></label>${afbeeldingVeld(h.logo || '', "mail.huisstijl.logo=this.value; markeerWijziging()", 'uploadLogo(this)')}</div>`
     + `<div class="mb-veld"><label>Breedte logo (px)</label><input type="number" ${dis} min="40" max="400" value="${esc(h.logoBreedte)}" oninput="mail.huisstijl.logoBreedte=Number(this.value); markeerWijziging()"></div>`
     + `<div class="mb-veld"><label>Tekst onderaan (bijv. adres of contact)</label><textarea ${dis} style="min-height:70px;" oninput="mail.huisstijl.voettekst=this.value; markeerWijziging()">${esc(h.voettekst)}</textarea><div class="mb-hint">De afmeldlink voegt Laposta zelf toe.</div></div>`;
 }
