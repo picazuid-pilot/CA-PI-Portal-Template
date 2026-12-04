@@ -406,7 +406,7 @@ switch ($action) {
             $out[] = [
                 'id' => 'mail-' . $mc['id'], 'titel' => '✉ Email: ' . ($mc['naam'] ?? ''),
                 'type' => 'mailcampagne', 'datum' => $mc['uitvoerDatum'], 'tijd' => $mc['uitvoerTijd'] ?? '', 'locatie' => '',
-                'omschrijving' => 'Subject: ' . ($mc['onderwerp'] ?? '') . ' — ' . ($st === 'ingepland' ? 'scheduled in Laposta' : ($st === 'verzonden' ? 'sent' : ($st === 'doorgezet' ? 'draft in Laposta' : 'draft (not yet pushed)'))),
+                'omschrijving' => 'Subject: ' . ($mc['onderwerp'] ?? '') . ' — ' . ($st === 'ingepland' ? 'scheduled in ' . mail_extern_naam($mc) : ($st === 'verzonden' ? 'sent' : ($st === 'doorgezet' ? 'draft in ' . mail_extern_naam($mc) : 'draft (not yet pushed)'))),
                 'voorlichtingId' => null, 'betrokkenen' => [], 'alleenLezen' => true, 'mailId' => $mc['id'],
                 'createdBy' => $mc['createdByNaam'] ?? '', 'createdAt' => $mc['createdAt'] ?? 0,
             ];

@@ -719,11 +719,11 @@ async function laadMails() {
     const res = await fetch('api_mailbouwer.php?action=mail_list', { cache: 'no-store', credentials: 'same-origin' });
     const data = await res.json();
     if (!res.ok) { body.innerHTML = '<tr><td colspan="5">' + escapeHtml(data.error || 'Laden mislukt') + '</td></tr>'; return; }
-    const statusTekst = { concept: 'Concept', doorgezet: 'Concept in Laposta', ingepland: 'Ingepland', verzonden: 'Verzonden' };
+    const statusTekst = { concept: 'Concept', doorgezet: 'Concept in ', ingepland: 'Ingepland', verzonden: 'Verzonden' };
     body.innerHTML = data.mails.map(m => `<tr>
       <td><strong>${escapeHtml(m.naam)}</strong></td><td>${escapeHtml(m.onderwerp || '—')}</td>
       <td>${m.uitvoerDatum ? escapeHtml(m.uitvoerDatum + ' ' + (m.uitvoerTijd || '')) : '—'}</td>
-      <td>${escapeHtml(statusTekst[m.status] || m.status)}</td>
+      <td>${escapeHtml((statusTekst[m.status] || m.status) + (m.status === 'doorgezet' ? (m.externNaam || '') : ''))}</td>
       <td><a href="mailbouwer.php?id=${encodeURIComponent(m.id)}">${m.status === 'ingepland' || m.status === 'verzonden' ? 'Bekijken' : 'Openen'}</a></td></tr>`).join('') || '<tr><td colspan="5">Nog geen e-mailcampagnes. Klik op “E-mail bouwen”.</td></tr>';
   } catch (e) { body.innerHTML = '<tr><td colspan="5">Laden mislukt.</td></tr>'; }
 }

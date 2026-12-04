@@ -10,7 +10,7 @@ const MAIL_BOUW_ROLLEN = ['admin', 'voorzitter', 'media_coordinator', 'social_me
 function mail_mag_bouwen() { return heeft_rol(MAIL_BOUW_ROLLEN); }
 function mail_mag_instellen() { return heeft_vaste_it(); }
 function mail_eis_bouwen() { if (!mail_mag_bouwen()) respond(['error' => 'Only the coordinators, the chair and IT may build email campaigns.'], 403); }
-function mail_eis_instellen() { if (!mail_mag_instellen()) respond(['error' => 'Only IT may set up the Laposta connection.'], 403); }
+function mail_eis_instellen() { if (!mail_mag_instellen()) respond(['error' => 'Only IT may set up the email connection.'], 403); }
 
 function mail_instellingen_lees() {
     $i = read_json(mail_instellingen_pad(), []);
@@ -19,6 +19,10 @@ function mail_instellingen_lees() {
         'afzenderEmail' => (string)($i['afzenderEmail'] ?? ''),
         'antwoordEmail' => (string)($i['antwoordEmail'] ?? ''),
         'standaardLijsten' => array_values(array_filter(array_map('strval', (array)($i['standaardLijsten'] ?? [])))),
+        'provider' => mail_provider_actief(),
+        'providerNaam' => mail_provider_naam(mail_provider_actief()),
+        'providerExport' => mail_provider_actief() === 'export',
+        'providerEenLijst' => !mail_providers()[mail_provider_actief()]['meerdereLijsten'],
     ];
 }
 
@@ -52,10 +56,10 @@ switch ($action) {
         $uit = [];
         foreach (mail_alle() as $m) {
             $uit[] = ['id' => $m['id'], 'naam' => $m['naam'], 'onderwerp' => $m['onderwerp'] ?? '', 'status' => $m['status'] ?? 'concept',
-                'uitvoerDatum' => $m['uitvoerDatum'] ?? '', 'uitvoerTijd' => $m['uitvoerTijd'] ?? '', 'campagneId' => $m['campagneId'] ?? null,
+                'uitvoerDatum' => $m['uitvoerDatum'] ?? '', 'uitvoerTijd' => $m['uitvoerTijd'] ?? '', 'campagneId' => $m['campagneId'] ?? null, 'externNaam' => mail_extern_naam($m),
                 'updatedAt' => $m['updatedAt'] ?? 0, 'createdByNaam' => $m['createdByNaam'] ?? ''];
         }
-        respond(['mails' => $uit, 'laposta' => laposta_sleutel() !== '']);
+        respond(['mails' => $uit, 'laposta' => mail_gekoppeld(mail_provider_actief()), 'provider' => mail_provider_actief(), 'providerNaam' => mail_provider_naam(mail_provider_actief())]);
         break;
     }
 
@@ -63,13 +67,13 @@ switch ($action) {
         mail_eis_bouwen();
         $m = mail_lees($_GET['id'] ?? '');
         if (!$m) respond(['error' => 'Email campaign not found.'], 404);
-        respond(['mail' => $m, 'instellingen' => mail_instellingen_lees(), 'lapostaGekoppeld' => laposta_sleutel() !== '']);
+        respond(['mail' => $m, 'instellingen' => mail_instellingen_lees(), 'lapostaGekoppeld' => mail_gekoppeld(mail_provider_actief())]);
         break;
     }
 
     case 'mail_nieuw_defaults': {
         mail_eis_bouwen();
-        respond(['huisstijl' => mail_huisstijl_schoon([]), 'instellingen' => mail_instellingen_lees(), 'lapostaGekoppeld' => laposta_sleutel() !== '',
+        respond(['huisstijl' => mail_huisstijl_schoon([]), 'instellingen' => mail_instellingen_lees(), 'lapostaGekoppeld' => mail_gekoppeld(mail_provider_actief()),
             'lettertypen' => array_keys(MAIL_LETTERTYPES), 'netwerken' => MAIL_NETWERKEN]);
         break;
     }
@@ -96,7 +100,7 @@ switch ($action) {
         mail_eis_bouwen();
         $m = mail_lees($_GET['id'] ?? '');
         if (!$m) respond(['error' => 'Email campaign not found.'], 404);
-        if (in_array($m['status'] ?? 'concept', ['ingepland', 'verzonden'], true)) respond(['error' => 'This email is already scheduled or sent in Laposta and can no longer be changed here.'], 409);
+        if (in_array($m['status'] ?? 'concept', ['ingepland', 'verzonden'], true)) respond(['error' => sprintf('This email is already scheduled or sent in %s and can no longer be changed here.', mail_extern_naam($m))], 409);
         $in = json_input();
         $m = mail_velden_uit_invoer($in, $m);
         if ($m['naam'] === '') respond(['error' => 'Give the email campaign a name.'], 400);
@@ -113,7 +117,7 @@ switch ($action) {
         mail_eis_bouwen();
         $m = mail_lees($_GET['id'] ?? '');
         if (!$m) respond(['error' => 'Email campaign not found.'], 404);
-        if (in_array($m['status'] ?? 'concept', ['ingepland', 'verzonden'], true)) respond(['error' => 'A scheduled or sent email cannot be deleted here; withdraw it in Laposta first.'], 409);
+        if (in_array($m['status'] ?? 'concept', ['ingepland', 'verzonden'], true)) respond(['error' => sprintf('A scheduled or sent email cannot be deleted here; withdraw it in %s first.', mail_extern_naam($m))], 409);
         @unlink(mail_pad($m['id']));
         respond(['ok' => true]);
         break;
@@ -164,11 +168,15 @@ switch ($action) {
         break;
     }
 
-    // ---- Laposta connection (settings: IT only) ----------------------------------
+    // ---- Sending connection (settings: IT only) -------------------------------------------
 
     case 'mail_instellingen_get': {
         mail_eis_bouwen();
-        respond(['instellingen' => mail_instellingen_lees(), 'sleutelAanwezig' => laposta_sleutel() !== '', 'sleutelInConfig' => defined('LAPOSTA_API_KEY') && LAPOSTA_API_KEY !== '', 'magInstellen' => mail_mag_instellen()]);
+        $provs = [];
+        foreach (mail_providers() as $id => $d) $provs[] = ['id' => $id, 'naam' => $d['naam'], 'sleutelLabel' => $d['sleutelLabel'], 'sleutelHint' => $d['sleutelHint'], 'geenSleutel' => $d['geenSleutel'], 'sleutelAanwezig' => mail_sleutel($id) !== '', 'sleutelInConfig' => mail_sleutel_in_config($id)];
+        $p = mail_provider_actief();
+        respond(['instellingen' => mail_instellingen_lees(), 'provider' => $p, 'providers' => $provs, 'sleutelAanwezig' => mail_gekoppeld($p), 'sleutelInConfig' => mail_sleutel_in_config($p), 'magInstellen' => mail_mag_instellen(),
+            'doelen' => array_map(fn($d) => $d['naam'], mail_export_doelen())]);
         break;
     }
 
@@ -177,44 +185,56 @@ switch ($action) {
         mail_eis_instellen();
         $in = json_input();
         $i = read_json(mail_instellingen_pad(), []);
+        $p = (string)($in['provider'] ?? mail_provider_actief());
+        if (!isset(mail_providers()[$p])) respond(['error' => 'Unknown sending connection.'], 400);
         $email = trim((string)($in['afzenderEmail'] ?? ($i['afzenderEmail'] ?? '')));
         $antw = trim((string)($in['antwoordEmail'] ?? ($i['antwoordEmail'] ?? '')));
         if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) respond(['error' => 'The sender address is not a valid email address.'], 400);
         if ($antw !== '' && !filter_var($antw, FILTER_VALIDATE_EMAIL)) respond(['error' => 'The reply-to address is not a valid email address.'], 400);
+        $i['provider'] = $p;
         $i['afzenderNaam'] = mail_een_regel($in['afzenderNaam'] ?? ($i['afzenderNaam'] ?? ''), 100);
         $i['afzenderEmail'] = $email;
         $i['antwoordEmail'] = $antw;
         if (isset($in['standaardLijsten'])) $i['standaardLijsten'] = array_values(array_filter(array_map(fn($l) => preg_replace('/[^A-Za-z0-9_\-]/', '', (string)$l), (array)$in['standaardLijsten'])));
         // The key is only overwritten when a new one is entered; empty = unchanged, "sleutelWissen" = remove.
-        $nieuw = trim((string)($in['lapostaSleutel'] ?? ''));
-        if (!empty($in['sleutelWissen'])) laposta_sleutel_opslaan('');
-        elseif ($nieuw !== '') {
-            if (!preg_match('/^[A-Za-z0-9_\-]{8,100}$/', $nieuw)) respond(['error' => 'This does not look like a valid Laposta API key.'], 400);
-            if (!laposta_sleutel_opslaan($nieuw)) respond(['error' => 'The API key could not be saved (write permissions on data/?).'], 500);
+        $nieuw = trim((string)($in['sleutel'] ?? ($in['lapostaSleutel'] ?? '')));
+        if (!empty($in['sleutelWissen'])) mail_sleutel_opslaan($p, '');
+        elseif ($nieuw !== '' && !mail_providers()[$p]['geenSleutel']) {
+            if (!preg_match(mail_providers()[$p]['patroon'], $nieuw)) respond(['error' => sprintf('This does not look like a valid API key for %s.', mail_provider_naam($p))], 400);
+            if (!mail_sleutel_opslaan($p, $nieuw)) respond(['error' => 'The API key could not be saved (write permission on data/?).'], 500);
         }
-        unset($i['lapostaSleutel']);
+        unset($i['lapostaSleutel'], $i['sleutel']);
         write_json(mail_instellingen_pad(), $i);
-        respond(['ok' => true, 'sleutelAanwezig' => laposta_sleutel() !== '']);
+        respond(['ok' => true, 'sleutelAanwezig' => mail_gekoppeld($p), 'provider' => $p, 'instellingen' => mail_instellingen_lees()]);
         break;
     }
 
-    // Tests the key and fetches the lists to choose from.
+    // Test whether the key works + fetch the lists to choose from.
     case 'mail_lijsten': {
         mail_eis_bouwen();
-        if (!rate_limit_toegestaan('mail_laposta_' . current_user_slug(), 30, 600)) respond(['error' => 'Slow down — try again in a few minutes.'], 429);
+        $p = mail_provider_actief();
+        if ($p === 'export') respond(['lijsten' => []]);
+        if (!rate_limit_toegestaan('mail_laposta_' . current_user_slug(), 30, 600)) respond(['error' => 'Slow down a little — try again in a few minutes.'], 429);
         rate_limit_registreer('mail_laposta_' . current_user_slug());
-        [$st, $json, $fout] = laposta_aanroep('GET', '/list');
+        [$lijsten, $st, $fout] = mail_provider_lijsten($p);
         if ($fout) respond(['error' => $fout], $st >= 400 ? 502 : 503);
-        $lijsten = [];
-        foreach ($json['data'] ?? [] as $r) {
-            $l = $r['list'] ?? [];
-            if (!empty($l['list_id'])) $lijsten[] = ['id' => $l['list_id'], 'naam' => $l['name'] ?? $l['list_id'], 'aantal' => (int)($l['members']['active_count'] ?? $l['members']['active'] ?? 0)];
-        }
-        respond(['lijsten' => $lijsten]);
+        respond(['lijsten' => $lijsten, 'provider' => $p]);
         break;
     }
 
-    // ---- Sending / pushing --------------------------------------------------------
+    // ---- HTML export (no connection needed): the email as ready-to-paste HTML ------------------
+
+    case 'mail_html_export': {
+        mail_eis_bouwen();
+        $in = json_input();
+        $m = mail_velden_uit_invoer($in, []);
+        $doel = (string)($in['doel'] ?? 'algemeen');
+        if (!isset(mail_export_doelen()[$doel])) $doel = 'algemeen';
+        respond(['html' => mail_render($m, $doel), 'bestandsnaam' => mail_bestandsnaam($m['naam'] ?: $m['onderwerp']), 'doel' => $doel]);
+        break;
+    }
+
+    // ---- Push / schedule ------------------------------------------------------------------
 
     case 'mail_testmail_versturen': {
         mail_eis_bouwen();
@@ -235,8 +255,11 @@ switch ($action) {
         mail_eis_bouwen();
         $m = mail_lees($_GET['id'] ?? '');
         if (!$m) respond(['error' => 'Email campaign not found.'], 404);
-        if (in_array($m['status'] ?? 'concept', ['ingepland', 'verzonden'], true)) respond(['error' => 'This email has already been pushed to Laposta.'], 409);
-        if (laposta_sleutel() === '') respond(['error' => 'Laposta is not connected yet. Ask IT to set the API key.'], 400);
+        $p = mail_provider_actief();
+        $pnaam = mail_provider_naam($p);
+        if (in_array($m['status'] ?? 'concept', ['ingepland', 'verzonden'], true)) respond(['error' => sprintf('This email has already been pushed to %s.', mail_extern_naam($m))], 409);
+        if ($p === 'export') respond(['error' => 'No mail service is connected. Use the HTML export below and paste the code into your own tool.'], 400);
+        if (mail_sleutel($p) === '') respond(['error' => sprintf('%s is not connected yet. Ask IT to set the API key.', $pnaam)], 400);
         $inst = mail_instellingen_lees();
         $in = json_input();
         $plan = !empty($in['inplannen']);
@@ -246,49 +269,34 @@ switch ($action) {
         if ($inst['afzenderEmail'] === '' || $inst['afzenderNaam'] === '') respond(['error' => 'Sender name and address are not set yet (IT).'], 400);
         $dt = null;
         if ($plan) {
-            if (($m['uitvoerDatum'] ?? '') === '') respond(['error' => 'Choose a send date and time first.'], 400);
+            if (($m['uitvoerDatum'] ?? '') === '') respond(['error' => 'Choose an execution date and time first.'], 400);
             $dt = laposta_tijdstip($m['uitvoerDatum'], $m['uitvoerTijd'] ?: '09:00');
-            if (!$dt || $dt->getTimestamp() < time() + 600) respond(['error' => 'The send time must be at least 10 minutes in the future.'], 400);
+            if (!$dt || $dt->getTimestamp() < time() + 600) respond(['error' => 'The execution time must be at least 10 minutes in the future.'], 400);
+            if ($p === 'mailchimp' && ((int)$dt->format('i')) % 15 !== 0) respond(['error' => 'Mailchimp only schedules on whole quarter hours (e.g. 09:00, 09:15, 09:30).'], 400);
         }
-        if (!rate_limit_toegestaan('mail_laposta_' . current_user_slug(), 30, 600)) respond(['error' => 'Slow down — try again in a few minutes.'], 429);
+        if (!rate_limit_toegestaan('mail_laposta_' . current_user_slug(), 30, 600)) respond(['error' => 'Slow down a little — try again in a few minutes.'], 429);
         rate_limit_registreer('mail_laposta_' . current_user_slug());
 
-        $velden = ['name' => $m['naam'], 'subject' => $m['onderwerp'], 'from' => ['name' => $inst['afzenderNaam'], 'email' => $inst['afzenderEmail']], 'list_ids' => $m['lijsten']];
-        if ($m['voorbeeldtekst'] !== '') $velden['previewtext'] = $m['voorbeeldtekst'];
-        if ($inst['antwoordEmail'] !== '') $velden['reply_to'] = $inst['antwoordEmail'];
-        $lid = $m['lapostaCampaignId'] ?? null;
-        if ($lid) {
-            [$st, $json, $fout] = laposta_aanroep('POST', '/campaign/' . rawurlencode($lid), $velden);
-        } else {
-            $velden['type'] = 'regular';
-            [$st, $json, $fout] = laposta_aanroep('POST', '/campaign', $velden);
-            if (!$fout) {
-                $lid = $json['campaign']['campaign_id'] ?? null;
-                if (!$lid) $fout = 'Laposta did not return a campaign number.';
-                else { $m['lapostaCampaignId'] = $lid; write_json(mail_pad($m['id']), $m); }
-            }
+        $u = $p === 'mailchimp' ? mail_doorzet_mailchimp($m, $inst, $dt) : ($p === 'brevo' ? mail_doorzet_brevo($m, $inst, $dt) : mail_doorzet_laposta($m, $inst, $dt));
+        if ($u['id']) {
+            $m['externProvider'] = $p; $m['externId'] = (string)$u['id'];
+            if ($p === 'laposta') $m['lapostaCampaignId'] = (string)$u['id'];
         }
-        if ($fout) respond(['error' => 'Laposta: ' . $fout], 502);
-
-        [$st, $json, $fout] = laposta_aanroep('POST', '/campaign/' . rawurlencode($lid) . '/content', ['html' => mail_render($m), 'inline_css' => 'true']);
-        if ($fout) respond(['error' => 'Laposta (content): ' . $fout], 502);
-        $meldingen = [];
-        foreach ((array)($json['campaign']['report'] ?? $json['report'] ?? []) as $r) { if (is_string($r)) $meldingen[] = $r; elseif (is_array($r) && !empty($r['message'])) $meldingen[] = (string)$r['message']; }
-
-        $m['status'] = 'doorgezet';
-        if ($plan) {
-            [$st, $json, $fout] = laposta_aanroep('POST', '/campaign/' . rawurlencode($lid) . '/action/schedule', ['delivery_requested' => $dt->format('Y-m-d H:i:s')]);
-            if ($fout) {
-                $m['updatedAt'] = time() * 1000; write_json(mail_pad($m['id']), $m);
-                respond(['error' => 'The email is in Laposta as a draft, but scheduling failed: ' . $fout, 'mail' => $m], 502);
+        if ($u['fout']) {
+            if ($u['concept'] && $u['id']) {
+                // The draft does exist at the service: remember that, so the user sees what is going on.
+                $m['status'] = 'doorgezet'; $m['updatedAt'] = time() * 1000; write_json(mail_pad($m['id']), $m);
+                respond(['error' => $u['fout'], 'mail' => $m], 502);
             }
-            $m['status'] = 'ingepland';
+            if ($u['id']) { $m['updatedAt'] = time() * 1000; write_json(mail_pad($m['id']), $m); }
+            respond(['error' => $u['fout']], 502);
         }
+        $m['status'] = $u['ingepland'] ? 'ingepland' : 'doorgezet';
         $m['doorgezetOp'] = time() * 1000;
         $m['doorgezetDoor'] = $_SESSION['user_name'] ?? current_user_slug();
         $m['updatedAt'] = time() * 1000;
         write_json(mail_pad($m['id']), $m);
-        respond(['mail' => $m, 'meldingen' => $meldingen]);
+        respond(['mail' => $m, 'meldingen' => $u['meldingen']]);
         break;
     }
 

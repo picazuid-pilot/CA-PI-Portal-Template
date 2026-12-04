@@ -235,3 +235,11 @@ const ROLES = [
 // define('LAPOSTA_API_KEY', '...');
 // Timezone of your Laposta account, used for the send date and time:
 // define('MAIL_TIMEZONE', 'Europe/Amsterdam');
+// Which mail tool you use: 'laposta' (default), 'mailchimp', 'brevo' or 'export'
+// (HTML export only, for any other tool). IT also picks this in the builder
+// ("Email connection"); a choice made there overrides this line.
+// define('MAIL_PROVIDER', 'laposta');
+// API keys for Mailchimp and Brevo can be entered in the builder just like the
+// Laposta one; if you would rather fix them here:
+// define('MAILCHIMP_API_KEY', '...-us21');
+// define('BREVO_API_KEY', '...');

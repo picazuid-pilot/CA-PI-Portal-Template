@@ -65,7 +65,7 @@ $magInstellen = heeft_vaste_it();
       <span id="mb-status" class="mb-badge">New</span>
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <?php if ($magInstellen): ?><button class="secondary" onclick="openInstellingen()">⚙ Laposta connection</button><?php endif; ?>
+      <?php if ($magInstellen): ?><button class="secondary" onclick="openInstellingen()">⚙ Email connection</button><?php endif; ?>
       <button class="secondary" id="mb-test" onclick="testmail()">Test email to myself</button>
       <button class="primary" id="mb-opslaan" onclick="opslaan()">Save</button>
     </div>
@@ -92,18 +92,30 @@ $magInstellen = heeft_vaste_it();
         <div class="mb-veld"><label>Name (for internal use only)</label><input type="text" id="f-naam" maxlength="120" oninput="mail.naam=this.value; markeerWijziging()"></div>
         <div class="mb-veld"><label>Email subject</label><input type="text" id="f-onderwerp" maxlength="150" oninput="mail.onderwerp=this.value; markeerWijziging()"></div>
         <div class="mb-veld"><label>Preview text (short text next to the subject)</label><input type="text" id="f-voorbeeld" maxlength="150" oninput="mail.voorbeeldtekst=this.value; markeerWijziging()"></div>
-        <div class="mb-veld"><label>Recipients (Laposta lists)</label><div id="f-lijsten" style="font-size:13px;">Loading…</div></div>
+        <div id="blok-koppeling">
+        <div class="mb-veld"><label>Recipients <span id="f-lijstnaam" class="mb-hint"></span></label><div id="f-lijsten" style="font-size:13px;">Loading…</div></div>
         <div class="mb-veld" style="display:flex; gap:8px;">
           <div style="flex:1;"><label>Send date</label><input type="date" id="f-datum" onchange="mail.uitvoerDatum=this.value; markeerWijziging()"></div>
           <div style="flex:1;"><label>Time</label><input type="time" id="f-tijd" onchange="mail.uitvoerTijd=this.value; markeerWijziging()"></div>
         </div>
-        <p class="mb-hint">The send date automatically appears in the shared agenda. Times are in the Laposta account's timezone (Europe/Amsterdam by default).</p>
+        <p class="mb-hint">The send date automatically appears in the shared agenda. Times are in the account's timezone (Europe/Amsterdam by default).</p>
         <p class="mb-hint" id="f-afzender"></p>
         <div style="display:flex; flex-direction:column; gap:6px; margin-top:10px;">
           <button class="secondary" id="mb-doorzetten" onclick="doorzetten(false)">Push to Laposta as a draft</button>
           <button class="primary" id="mb-inplannen" onclick="doorzetten(true)">Schedule in Laposta for the send date</button>
         </div>
-        <p class="mb-hint">After pushing, Laposta reviews the email and sends it at the chosen time, including an unsubscribe link. It can then no longer be changed here.</p>
+        <p class="mb-hint" id="f-nahint"></p>
+        </div>
+      <div id="blok-export" style="margin-top:14px; border-top:1px solid #d9dfdd; padding-top:12px;">
+        <div class="mb-veld"><label>Export HTML</label>
+          <label style="font-weight:400; font-size:12px;">Formatted for</label>
+          <select id="f-doel" onchange="try{localStorage.setItem('mb-doel', this.value)}catch(e){}"></select></div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="secondary" id="mb-export-dl" onclick="exporteer('download')">⬇ Download .html</button>
+          <button class="secondary" id="mb-export-cp" onclick="exporteer('kopieer')">⧉ Copy HTML</button>
+        </div>
+        <p class="mb-hint">For districts that use another mail tool: paste the HTML into the custom-HTML block ("Code your own" / "Custom HTML") of your mail tool. Images stay hosted on this portal, so keep the portal online as long as the email is being read.</p>
+      </div>
       </div>
     </div>
 
@@ -142,13 +154,14 @@ $magInstellen = heeft_vaste_it();
 <?php if ($magInstellen): ?>
 <div class="mb-modal" id="modal-laposta" onclick="if(event.target===this) this.style.display='none'">
   <div class="doos">
-    <h2 style="margin-top:0;">Laposta connection</h2>
-    <p class="mb-hint">Create the API key in Laposta under Account → Integrations → API. It is stored on the server only and is never shown again. The sender address must be approved as a sender in Laposta, and the data processing agreement must be signed.</p>
-    <div class="mb-veld"><label>API key <span id="i-sleutelstatus" class="mb-badge"></span></label><input type="password" id="i-sleutel" autocomplete="off" placeholder="Leave empty to keep the current one"></div>
+    <h2 style="margin-top:0;">Email connection</h2>
+    <div class="mb-veld"><label>Sending connection</label><select id="i-provider" onchange="wisselProvider()"></select></div>
+    <p class="mb-hint" id="i-hint"></p>
+    <div class="mb-veld" id="i-sleutelveld"><label><span id="i-sleutellabel">API key</span> <span id="i-sleutelstatus" class="mb-badge"></span></label><input type="password" id="i-sleutel" autocomplete="off" placeholder="Leave empty to keep the current one"></div>
     <div class="mb-veld"><label>Sender name</label><input type="text" id="i-naam" maxlength="100"></div>
     <div class="mb-veld"><label>Sender address</label><input type="email" id="i-email"></div>
     <div class="mb-veld"><label>Reply-to address (optional)</label><input type="email" id="i-antwoord"></div>
-    <div class="mb-veld"><label><input type="checkbox" id="i-wissen"> Remove API key</label></div>
+    <div class="mb-veld" id="i-wissenveld"><label><input type="checkbox" id="i-wissen"> Remove API key</label></div>
     <div id="i-melding"></div>
     <div style="display:flex; gap:8px; justify-content:flex-end;">
       <button class="secondary" onclick="document.getElementById('modal-laposta').style.display='none'">Close</button>
@@ -198,7 +211,7 @@ const KLEUREN = [['achtergrond', 'Background'], ['kaart', 'Content area'], ['tek
 const LETTERTYPEN = { opensans: 'Open Sans', arial: 'Arial', verdana: 'Verdana', tahoma: 'Tahoma', trebuchet: 'Trebuchet MS', georgia: 'Georgia', times: 'Times New Roman' };
 
 let mail = { id: null, naam: '', onderwerp: '', voorbeeldtekst: '', huisstijl: {}, blokken: [], lijsten: [], uitvoerDatum: '', uitvoerTijd: '', status: 'concept' };
-let instellingen = {}, lapostaGekoppeld = false, vergrendeld = false, gewijzigd = false, openBlok = -1, sleepIndex = null, sleepNieuw = null;
+let provData = null, instellingen = {}, lapostaGekoppeld = false, vergrendeld = false, gewijzigd = false, openBlok = -1, sleepIndex = null, sleepNieuw = null;
 
 function melding(tekst, soort = 'info', doel = 'mb-melding') { $(doel).innerHTML = tekst ? `<div class="mb-melding ${soort}">${esc(tekst)}</div>` : ''; }
 function markeerWijziging() { gewijzigd = true; planVoorbeeld(); }
@@ -206,6 +219,43 @@ window.addEventListener('beforeunload', e => { if (gewijzigd && !vergrendeld) { 
 
 function getPad(o, pad) { return pad.split('.').reduce((a, k) => (a == null ? a : a[k]), o); }
 function setPad(o, pad, w) { const d = pad.split('.'); const l = d.pop(); const t = d.reduce((a, k) => a[k], o); t[l] = w; }
+
+// ---------- Sending connection (provider) ----------
+const PROVNAMEN = { laposta: 'Laposta', mailchimp: 'Mailchimp', brevo: 'Brevo' };
+const DOELEN = [['algemeen', 'Other tool (no unsubscribe link)'], ['laposta', 'Laposta'], ['mailchimp', 'Mailchimp'], ['brevo', 'Brevo'], ['mailerlite', 'MailerLite']];
+const PROV_HINTS = {laposta: 'Create the API key in Laposta under Account → Integrations → API. The sender address must be approved as a sender in Laposta, and the data processing agreement must be signed.', mailchimp: 'Create the API key in Mailchimp under Profile → Extras → API keys. Mailchimp sends from the default sender address of the chosen list; scheduling is only possible on whole quarter hours and one list per campaign.', brevo: 'Create the API key in Brevo under SMTP & API → API keys. The sender address must be validated as a sender in Brevo.', export: 'Without a connection you build the email here and export the HTML to paste into your own mail tool.'};
+const PROV_OPTIES = [['laposta', 'Laposta'], ['mailchimp', 'Mailchimp'], ['brevo', 'Brevo'], ['export', 'HTML export only (no connection)']];
+function pn(p) { return PROVNAMEN[p || instellingen.provider] || instellingen.providerNaam || 'Laposta'; }
+function zetProviderTeksten() {
+  const exp = !!instellingen.providerExport, naam = pn();
+  $('blok-koppeling').style.display = exp ? 'none' : '';
+  $('mb-doorzetten').textContent = 'Push to %s as a draft'.replace('%s', naam);
+  $('mb-inplannen').textContent = 'Schedule in %s for the send date'.replace('%s', naam);
+  $('f-nahint').textContent = 'After pushing, %s reviews the email and sends it at the chosen time, including an unsubscribe link. It can then no longer be changed here.'.replace('%s', naam);
+  $('f-lijstnaam').textContent = '(' + naam + (instellingen.providerEenLijst ? ' — ' + 'This service uses one list per campaign.' : '') + ')';
+  const sel = $('f-doel');
+  if (!sel.options.length) {
+    sel.innerHTML = DOELEN.map(d => `<option value="${d[0]}">${esc(d[1])}</option>`).join('');
+    let v = null; try { v = localStorage.getItem('mb-doel'); } catch (e) {}
+    sel.value = DOELEN.some(d => d[0] === v) ? v : (['laposta', 'mailchimp', 'brevo'].includes(instellingen.provider) ? instellingen.provider : 'algemeen');
+  }
+}
+function bestandOpslaan(naam, tekst) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([tekst], { type: 'text/html;charset=utf-8' }));
+  a.download = naam; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function exporteer(wat) {
+  const r = await post('mail_html_export', Object.assign(payload(), { doel: $('f-doel').value }));
+  if (!r.ok) { melding(r.data.error || 'Export failed.', 'fout'); return; }
+  if (wat === 'download') { bestandOpslaan(r.data.bestandsnaam, r.data.html); melding('HTML downloaded.', 'ok'); return; }
+  try { await navigator.clipboard.writeText(r.data.html); melding('HTML copied to the clipboard.', 'ok'); }
+  catch (e) {
+    const t = document.createElement('textarea'); t.value = r.data.html; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e2) {} t.remove();
+    melding(ok ? 'HTML copied to the clipboard.' : 'Copying failed; use Download.', ok ? 'ok' : 'fout');
+  }
+}
 
 // ---------- Kleuren: kiezer + kleurcode ----------
 let kleurTeller = 0; const kleurCb = {};
@@ -392,7 +442,7 @@ function tekenHuisstijl() {
     + `<div class="mb-veld"><label>Other font (name from Google Fonts, e.g. Lato)</label><input type="text" ${dis} maxlength="40" value="${esc(h.eigenFont || '')}" oninput="mail.huisstijl.eigenFont=this.value; markeerWijziging()"><div class="mb-hint">Leave empty = the font above. Not every email program shows web fonts (Gmail sometimes does not); Arial is used then.</div></div>`
     + `<div class="mb-veld"><label>Logo at the top <button class="secondary" ${dis} onclick="openLogoKiezer('huisstijl')" style="padding:2px 8px;">Choose C.A. logo</button></label>${afbeeldingVeld(h.logo || '', "mail.huisstijl.logo=this.value; markeerWijziging()", 'uploadLogo(this)')}</div>`
     + `<div class="mb-veld"><label>Logo width (px)</label><input type="number" ${dis} min="40" max="400" value="${esc(h.logoBreedte)}" oninput="mail.huisstijl.logoBreedte=Number(this.value); markeerWijziging()"></div>`
-    + `<div class="mb-veld"><label>Text at the bottom (e.g. address or contact)</label><textarea ${dis} style="min-height:70px;" oninput="mail.huisstijl.voettekst=this.value; markeerWijziging()">${esc(h.voettekst)}</textarea><div class="mb-hint">Laposta adds the unsubscribe link itself.</div></div>`;
+    + `<div class="mb-veld"><label>Text at the bottom (e.g. address or contact)</label><textarea ${dis} style="min-height:70px;" oninput="mail.huisstijl.voettekst=this.value; markeerWijziging()">${esc(h.voettekst)}</textarea><div class="mb-hint">The unsubscribe link is added by the chosen mail tool (with HTML export you pick the tool and the right unsubscribe tag is included).</div></div>`;
 }
 
 // ---------- Preview ----------
@@ -434,37 +484,42 @@ async function testmail() {
 }
 async function doorzetten(inplannen) {
   if (inplannen && !mail.uitvoerDatum) { toonTab('verzenden'); melding('Choose a send date and time first.', 'fout'); return; }
-  const tekst = inplannen ? `The email will be scheduled in Laposta for ${mail.uitvoerDatum} ${mail.uitvoerTijd || '09:00'} and then sent to the chosen lists. Continue?` : 'The email will be placed in Laposta as a draft. Continue?';
+  const tekst = inplannen ? `The email will be scheduled in ${pn()} for ${mail.uitvoerDatum} ${mail.uitvoerTijd || '09:00'} and then sent to the chosen lists. Continue?` : `The email will be placed in ${pn()} as a draft. Continue?`;
   if (!confirm(tekst)) return;
   if (!(await opslaan(true))) return;
-  melding('Pushing to Laposta…', 'info');
+  melding(`Pushing to ${pn()}…`, 'info');
   const r = await post('mail_doorzetten', { inplannen }, '&id=' + encodeURIComponent(mail.id));
   if (r.data.mail) { mail = Object.assign(mail, r.data.mail); zetStatus(); }
   if (!r.ok) { melding(r.data.error || 'Pushing failed.', 'fout'); return; }
-  const extra = (r.data.meldingen || []).length ? ' Laposta reports: ' + r.data.meldingen.join('; ') : '';
-  melding((inplannen ? 'Scheduled in Laposta.' : 'Draft is ready in Laposta.') + extra, extra ? 'info' : 'ok');
+  const extra = (r.data.meldingen || []).length ? ' ' + pn() + ' reports: ' + r.data.meldingen.join('; ') : '';
+  melding((inplannen ? `Scheduled in ${pn()}.` : `Draft is ready in ${pn()}.`) + extra, extra ? 'info' : 'ok');
 }
 function zetStatus() {
-  const namen = { concept: 'Draft', doorgezet: 'Draft in Laposta', ingepland: 'Scheduled in Laposta', verzonden: 'Sent' };
+  const pm = pn(mail.externProvider);
+  const namen = { concept: 'Draft', doorgezet: 'Draft in ' + pm + '', ingepland: 'Scheduled in ' + pm + '', verzonden: 'Sent' };
   $('mb-status').textContent = namen[mail.status] || mail.status;
   vergrendeld = ['ingepland', 'verzonden'].includes(mail.status);
   ['mb-opslaan', 'mb-doorzetten', 'mb-inplannen'].forEach(id => { $(id).disabled = vergrendeld; });
   tekenBlokken(); tekenHuisstijl();
   document.querySelectorAll('#tab-verzenden input').forEach(e => { e.disabled = vergrendeld; });
-  if (vergrendeld) melding('This email is already in Laposta and can no longer be changed here.', 'info');
+  if (vergrendeld) melding(`This email is already in ${pn(mail.externProvider)} and can no longer be changed here.`, 'info');
 }
 
 // ---------- Lists ----------
 let lapostaLijsten = null;
 function tekenLijsten() {
   const doel = $('f-lijsten');
-  if (!lapostaGekoppeld) { doel.innerHTML = '<span class="mb-hint">Laposta is not connected yet. Ask IT to set up the connection.</span>'; return; }
+  if (!lapostaGekoppeld) { doel.innerHTML = `<span class="mb-hint">${esc(pn())} is not connected yet. Ask IT to set up the connection.</span>`; return; }
   if (lapostaLijsten === null) { doel.innerHTML = 'Loading…'; return; }
   const bekend = new Set(lapostaLijsten.map(l => l.id));
   const alles = lapostaLijsten.concat(mail.lijsten.filter(id => !bekend.has(id)).map(id => ({ id, naam: id, aantal: 0 })));
-  doel.innerHTML = alles.map(l => `<label style="display:block;"><input type="checkbox" ${mail.lijsten.includes(l.id) ? 'checked' : ''} ${vergrendeld ? 'disabled' : ''} onchange="kiesLijst('${esc(l.id)}', this.checked)"> ${esc(l.naam)}${l.aantal ? ` <span class="mb-hint">(${l.aantal} active)</span>` : ''}</label>`).join('') || '<span class="mb-hint">No lists found in Laposta.</span>';
+  doel.innerHTML = alles.map(l => `<label style="display:block;"><input type="checkbox" ${mail.lijsten.includes(l.id) ? 'checked' : ''} ${vergrendeld ? 'disabled' : ''} onchange="kiesLijst('${esc(l.id)}', this.checked)"> ${esc(l.naam)}${l.aantal ? ` <span class="mb-hint">(${l.aantal} active)</span>` : ''}</label>`).join('') || `<span class="mb-hint">No lists found in ${esc(pn())}.</span>`;
 }
-function kiesLijst(id, aan) { mail.lijsten = mail.lijsten.filter(x => x !== id); if (aan) mail.lijsten.push(id); gewijzigd = true; }
+function kiesLijst(id, aan) {
+  if (aan && instellingen.providerEenLijst) mail.lijsten = [];
+  mail.lijsten = mail.lijsten.filter(x => x !== id); if (aan) mail.lijsten.push(id); gewijzigd = true;
+  if (instellingen.providerEenLijst) tekenLijsten();
+}
 async function haalLijsten() {
   if (!lapostaGekoppeld) { tekenLijsten(); return; }
   const r = await api('mail_lijsten');
@@ -479,24 +534,37 @@ function toonAfzender() {
 async function openInstellingen() {
   const r = await api('mail_instellingen_get');
   if (!r.ok) { melding(r.data.error || 'Loading failed.', 'fout'); return; }
+  provData = r.data;
   const i = r.data.instellingen;
+  $('i-provider').innerHTML = PROV_OPTIES.map(o => `<option value="${o[0]}">${esc(o[1])}</option>`).join('');
+  $('i-provider').value = r.data.provider;
   $('i-naam').value = i.afzenderNaam; $('i-email').value = i.afzenderEmail; $('i-antwoord').value = i.antwoordEmail; $('i-sleutel').value = ''; $('i-wissen').checked = false;
-  $('i-sleutelstatus').textContent = r.data.sleutelAanwezig ? 'set' : 'not set';
+  wisselProvider();
   $('i-melding').innerHTML = ''; $('modal-laposta').style.display = 'flex';
 }
+function wisselProvider() {
+  const p = $('i-provider').value, d = (provData.providers || []).find(x => x.id === p) || {};
+  $('i-hint').textContent = (d.geenSleutel ? '' : 'The key is stored on the server only and is never shown again. ') + (PROV_HINTS[p] || '');
+  $('i-sleutelveld').style.display = d.geenSleutel ? 'none' : '';
+  $('i-wissenveld').style.display = d.geenSleutel ? 'none' : '';
+  $('i-sleutellabel').textContent = d.sleutelLabel || 'API key';
+  $('i-sleutelstatus').textContent = d.sleutelAanwezig ? 'set' : 'not set';
+  $('i-sleutel').value = ''; $('i-wissen').checked = false;
+}
 async function opslaanInstellingen(lijstenOphalen) {
-  const r = await post('mail_instellingen_update', { lapostaSleutel: $('i-sleutel').value, sleutelWissen: $('i-wissen').checked, afzenderNaam: $('i-naam').value, afzenderEmail: $('i-email').value, antwoordEmail: $('i-antwoord').value });
+  const r = await post('mail_instellingen_update', { provider: $('i-provider').value, sleutel: $('i-sleutel').value, sleutelWissen: $('i-wissen').checked, afzenderNaam: $('i-naam').value, afzenderEmail: $('i-email').value, antwoordEmail: $('i-antwoord').value });
   if (!r.ok) { melding(r.data.error || 'Saving failed.', 'fout', 'i-melding'); return; }
-  lapostaGekoppeld = r.data.sleutelAanwezig;
+  lapostaGekoppeld = r.data.sleutelAanwezig; instellingen = Object.assign(instellingen, r.data.instellingen);
+  const pd = (provData.providers || []).find(x => x.id === r.data.provider); if (pd) pd.sleutelAanwezig = r.data.sleutelAanwezig;
+  provData.provider = r.data.provider; zetProviderTeksten(); lapostaLijsten = null; wisselProvider();
   instellingen.afzenderNaam = $('i-naam').value; instellingen.afzenderEmail = $('i-email').value; toonAfzender();
-  $('i-sleutelstatus').textContent = lapostaGekoppeld ? 'set' : 'not set'; $('i-sleutel').value = '';
   if (lijstenOphalen && lapostaGekoppeld) {
     const l = await api('mail_lijsten');
     if (!l.ok) { melding(l.data.error || 'The key does not work.', 'fout', 'i-melding'); return; }
     lapostaLijsten = l.data.lijsten; tekenLijsten();
     melding('Connection works: ' + l.data.lijsten.length + ' list(s) found.', 'ok', 'i-melding');
   } else melding('Saved.', 'ok', 'i-melding');
-  tekenLijsten();
+  if (lapostaLijsten === null) haalLijsten(); else tekenLijsten();
 }
 
 // ---------- Start ----------
@@ -515,7 +583,7 @@ async function start() {
   }
   $('f-naam').value = mail.naam || ''; $('f-onderwerp').value = mail.onderwerp || ''; $('f-voorbeeld').value = mail.voorbeeldtekst || '';
   $('f-datum').value = mail.uitvoerDatum || ''; $('f-tijd').value = mail.uitvoerTijd || '';
-  toonAfzender(); zetStatus(); tekenLijsten(); vernieuwVoorbeeld(); haalLijsten();
+  toonAfzender(); zetProviderTeksten(); zetStatus(); tekenLijsten(); vernieuwVoorbeeld(); haalLijsten();
 }
 start();
 </script>

@@ -358,7 +358,7 @@ function mail_blok_html_basis($b, $stijl) {
 }
 
 /** Volledige HTML van de e-mail. $mail = opgeslagen of (schoon gemaakt) concept. */
-function mail_render($mail) {
+function mail_render($mail, $doel = '') {
     $hs = mail_huisstijl_schoon($mail['huisstijl'] ?? []);
     $hs['font'] = mail_font_stack($hs);
     $rijen = '';
@@ -370,6 +370,7 @@ function mail_render($mail) {
         $logo = '<tr><td align="center" style="padding:0 0 18px 0;"><img src="' . mail_e(mail_afbeelding_absoluut($hs['logo'])) . '" alt="" width="' . $hs['logoBreedte'] . '" style="display:block;width:' . $hs['logoBreedte'] . 'px;max-width:100%;height:auto;border:0;"></td></tr>';
     }
     $voet = $hs['voettekst'] !== '' ? '<tr><td align="center" style="padding:18px 20px 0 20px;font-family:' . $hs['font'] . ';font-size:12px;line-height:1.5;color:#ffffff;">' . nl2br(mail_e($hs['voettekst'])) . '</td></tr>' : '';
+    $voet .= mail_afmeld_html($doel, $hs);
     $voorbeeld = mail_een_regel($mail['voorbeeldtekst'] ?? '', 120);
     $pre = $voorbeeld !== '' ? '<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:' . $hs['achtergrond'] . ';">' . mail_e($voorbeeld) . '</div>' : '';
     return '<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -457,4 +458,222 @@ function laposta_tijdstip($datum, $tijd) {
         $dt = new DateTime($datum . ' ' . $tijd, new DateTimeZone(defined('MAIL_TIMEZONE') ? MAIL_TIMEZONE : 'Europe/Amsterdam'));
         return $dt;
     } catch (Exception $e) { return null; }
+}
+
+// ---- Verzendkoppelingen: Laposta, Mailchimp, Brevo of alleen HTML-export (district kiest in de instellingen). ----------------------------------------------------------
+
+if (!defined('BREVO_API_BASE')) define('BREVO_API_BASE', 'https://api.brevo.com/v3');
+
+function mail_providers() {
+    return [
+        'laposta' => ['naam' => 'Laposta', 'sleutelLabel' => 'Laposta API-sleutel', 'sleutelHint' => 'Laposta → Account → Integraties → API.', 'patroon' => '/^[A-Za-z0-9_\-]{8,100}$/', 'meerdereLijsten' => true, 'geenSleutel' => false],
+        'mailchimp' => ['naam' => 'Mailchimp', 'sleutelLabel' => 'Mailchimp API-key', 'sleutelHint' => 'Mailchimp → Profile → Extras → API keys (eindigt op bijv. -us21).', 'patroon' => '/^[A-Za-z0-9]{16,64}-[a-z]{2}[0-9]{1,3}$/', 'meerdereLijsten' => false, 'geenSleutel' => false],
+        'brevo' => ['naam' => 'Brevo', 'sleutelLabel' => 'Brevo API-sleutel', 'sleutelHint' => 'Brevo → SMTP & API → API-sleutels (v3).', 'patroon' => '/^[A-Za-z0-9_\-]{20,200}$/', 'meerdereLijsten' => true, 'geenSleutel' => false],
+        'export' => ['naam' => 'Alleen HTML-export', 'sleutelLabel' => '', 'sleutelHint' => 'Geen koppeling: je downloadt de HTML en plakt die in je eigen mailtool.', 'patroon' => '', 'meerdereLijsten' => true, 'geenSleutel' => true],
+    ];
+}
+function mail_provider_actief() {
+    $i = read_json(mail_instellingen_pad(), []);
+    $p = (string)($i['provider'] ?? (defined('MAIL_PROVIDER') ? MAIL_PROVIDER : 'laposta'));
+    return isset(mail_providers()[$p]) ? $p : 'laposta';
+}
+function mail_provider_naam($p) { return mail_providers()[$p]['naam'] ?? 'Laposta'; }
+function mail_sleutel_const($p) { return ['laposta' => 'LAPOSTA_API_KEY', 'mailchimp' => 'MAILCHIMP_API_KEY', 'brevo' => 'BREVO_API_KEY'][$p] ?? null; }
+function mail_sleutel_pad($p) { return DATA_DIR . '/mail_sleutel_' . preg_replace('/[^a-z]/', '', $p) . '.php'; }
+function mail_sleutel($p) {
+    if ($p === 'laposta') return laposta_sleutel();
+    $c = mail_sleutel_const($p);
+    if ($c && defined($c) && constant($c) !== '') return (string)constant($c);
+    if (!isset(mail_providers()[$p]) || mail_providers()[$p]['geenSleutel']) return '';
+    $pad = mail_sleutel_pad($p);
+    if (!is_file($pad)) return '';
+    $k = (static function ($f) { return include $f; })($pad);
+    return is_string($k) ? $k : '';
+}
+function mail_sleutel_opslaan($p, $sleutel) {
+    if ($p === 'laposta') return laposta_sleutel_opslaan($sleutel);
+    if (!isset(mail_providers()[$p]) || mail_providers()[$p]['geenSleutel']) return false;
+    $pad = mail_sleutel_pad($p);
+    if ($sleutel === '') { if (is_file($pad)) @unlink($pad); return true; }
+    $ok = @file_put_contents($pad, "<?php\nreturn " . var_export($sleutel, true) . ";\n", LOCK_EX) !== false;
+    if ($ok) @chmod($pad, 0640);
+    return $ok;
+}
+function mail_sleutel_in_config($p) { $c = mail_sleutel_const($p); return $c && defined($c) && constant($c) !== ''; }
+function mail_gekoppeld($p) { return mail_sleutel($p) !== ''; }
+
+/** Gewone JSON-aanroep (Mailchimp, Brevo). @return array [httpStatus, json|null, foutTekst|null] */
+function mail_http($naam, $methode, $url, $headers, $userpwd, $params) {
+    if (!function_exists('curl_init')) return [0, null, 'Op deze server ontbreekt cURL; de koppeling kan niet werken.'];
+    $h = array_merge(['Accept: application/json'], $headers);
+    $opt = [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 40, CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_CUSTOMREQUEST => $methode];
+    if ($userpwd !== null) $opt[CURLOPT_USERPWD] = $userpwd;
+    if ($params !== null) { $opt[CURLOPT_POSTFIELDS] = json_encode($params, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); $h[] = 'Content-Type: application/json'; }
+    $opt[CURLOPT_HTTPHEADER] = $h;
+    $ch = curl_init($url);
+    curl_setopt_array($ch, $opt);
+    $body = curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    $cerr = curl_error($ch);
+    curl_close($ch);
+    if ($body === false) return [0, null, sprintf('Geen verbinding met %s', $naam) . ($cerr ? ' (' . $cerr . ')' : '') . '.'];
+    $json = json_decode($body, true);
+    if ($status >= 400) {
+        $msg = null;
+        if (is_array($json)) {
+            $msg = $json['detail'] ?? $json['message'] ?? $json['title'] ?? null;
+            if (!empty($json['errors'][0]['message'])) $msg = ($msg ? $msg . ' ' : '') . $json['errors'][0]['message'];
+            if (!is_string($msg)) $msg = null;
+        }
+        if ($status === 401 || $status === 403) $msg = sprintf('De API-sleutel van %s wordt niet geaccepteerd.', $naam);
+        if ($status === 429) $msg = sprintf('%s zegt: te veel verzoeken, probeer het over een minuut opnieuw.', $naam);
+        return [$status, is_array($json) ? $json : null, $msg ?: sprintf('Onverwacht antwoord van %s (HTTP %d).', $naam, $status)];
+    }
+    return [$status, is_array($json) ? $json : [], null];
+}
+function mailchimp_aanroep($methode, $pad, $params = null) {
+    $k = mail_sleutel('mailchimp');
+    if ($k === '') return [0, null, sprintf('%s is nog niet gekoppeld (API-sleutel ontbreekt).', 'Mailchimp')];
+    if (defined('MAILCHIMP_API_BASE')) $basis = rtrim(MAILCHIMP_API_BASE, '/');
+    elseif (preg_match('/-([a-z]{2}[0-9]{1,3})$/', $k, $mm)) $basis = 'https://' . $mm[1] . '.api.mailchimp.com/3.0';
+    else return [0, null, 'De Mailchimp API-key moet eindigen op een datacenter, zoals -us21.'];
+    return mail_http('Mailchimp', $methode, $basis . $pad, [], 'ca-portal:' . $k, $params);
+}
+function brevo_aanroep($methode, $pad, $params = null) {
+    $k = mail_sleutel('brevo');
+    if ($k === '') return [0, null, sprintf('%s is nog niet gekoppeld (API-sleutel ontbreekt).', 'Brevo')];
+    return mail_http('Brevo', $methode, rtrim(BREVO_API_BASE, '/') . $pad, ['api-key: ' . $k], null, $params);
+}
+
+/** Ontvangerslijsten van de actieve koppeling. @return array [lijsten, httpStatus, foutTekst|null] */
+function mail_provider_lijsten($p) {
+    $lijsten = [];
+    if ($p === 'laposta') {
+        [$st, $json, $fout] = laposta_aanroep('GET', '/list');
+        if ($fout) return [[], $st, $fout];
+        foreach ($json['data'] ?? [] as $r) {
+            $l = $r['list'] ?? [];
+            if (!empty($l['list_id'])) $lijsten[] = ['id' => (string)$l['list_id'], 'naam' => $l['name'] ?? $l['list_id'], 'aantal' => (int)($l['members']['active_count'] ?? $l['members']['active'] ?? 0)];
+        }
+    } elseif ($p === 'mailchimp') {
+        [$st, $json, $fout] = mailchimp_aanroep('GET', '/lists?count=100&fields=lists.id,lists.name,lists.stats.member_count');
+        if ($fout) return [[], $st, $fout];
+        foreach ($json['lists'] ?? [] as $l) if (!empty($l['id'])) $lijsten[] = ['id' => (string)$l['id'], 'naam' => $l['name'] ?? $l['id'], 'aantal' => (int)($l['stats']['member_count'] ?? 0)];
+    } elseif ($p === 'brevo') {
+        [$st, $json, $fout] = brevo_aanroep('GET', '/contacts/lists?limit=50&offset=0');
+        if ($fout) return [[], $st, $fout];
+        foreach ($json['lists'] ?? [] as $l) if (isset($l['id'])) $lijsten[] = ['id' => (string)$l['id'], 'naam' => $l['name'] ?? (string)$l['id'], 'aantal' => (int)($l['uniqueSubscribers'] ?? $l['totalSubscribers'] ?? 0)];
+    }
+    return [$lijsten, 200, null];
+}
+
+/** Afmeldlink per doeltool: elke dienst heeft een eigen opmaaktag die zij zelf invullen. Laposta voegt de link zelf toe. */
+function mail_export_doelen() {
+    return [
+        'algemeen'  => ['naam' => 'Andere tool (zonder afmeldlink)', 'afmeld' => '', 'adres' => ''],
+        'laposta'   => ['naam' => 'Laposta', 'afmeld' => '', 'adres' => ''],
+        'mailchimp' => ['naam' => 'Mailchimp', 'afmeld' => '*|UNSUB|*', 'adres' => '*|HTML:LIST_ADDRESS_HTML|*'],
+        'brevo'     => ['naam' => 'Brevo', 'afmeld' => '{{ unsubscribe }}', 'adres' => ''],
+        'mailerlite' => ['naam' => 'MailerLite', 'afmeld' => '{$unsubscribe}', 'adres' => ''],
+    ];
+}
+function mail_afmeld_html($doel, $hs) {
+    $d = mail_export_doelen()[$doel] ?? null;
+    if (!$d || ($d['afmeld'] === '' && $d['adres'] === '')) return '';
+    $stijl = 'padding:10px 20px 0 20px;font-family:' . $hs['font'] . ';font-size:12px;line-height:1.5;color:#ffffff;';
+    $r = '';
+    if ($d['afmeld'] !== '') $r .= '<tr><td align="center" style="' . $stijl . '"><a href="' . $d['afmeld'] . '" style="color:#ffffff;text-decoration:underline;">Afmelden voor deze e-mails</a></td></tr>';
+    if ($d['adres'] !== '') $r .= '<tr><td align="center" style="' . $stijl . '">' . $d['adres'] . '</td></tr>';
+    return $r;
+}
+function mail_bestandsnaam($naam) {
+    $s = trim(preg_replace('/[^a-z0-9]+/', '-', strtolower(iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', (string)$naam) ?: (string)$naam)), '-');
+    return ($s !== '' ? mb_substr($s, 0, 60) : 'e-mail') . '.html';
+}
+function mail_extern_naam($m) { return mail_provider_naam($m['externProvider'] ?? 'laposta'); }
+
+/** Hergebruikt het id van een eerder doorgezette campagne, maar alleen bij dezelfde dienst. */
+function mail_extern_id($m, $p) {
+    if (($m['externProvider'] ?? ($m['lapostaCampaignId'] ?? null ? 'laposta' : '')) !== $p) return null;
+    return $m['externId'] ?? ($p === 'laposta' ? ($m['lapostaCampaignId'] ?? null) : null);
+}
+
+/** Gezamenlijke vorm van de uitkomst: ['fout' => ?, 'id' => ?, 'meldingen' => [], 'concept' => bool, 'ingepland' => bool] */
+function mail_uitkomst() { return ['fout' => null, 'id' => null, 'meldingen' => [], 'concept' => false, 'ingepland' => false]; }
+
+function mail_doorzet_laposta($m, $inst, $dt) {
+    $u = mail_uitkomst();
+    $velden = ['name' => $m['naam'], 'subject' => $m['onderwerp'], 'from' => ['name' => $inst['afzenderNaam'], 'email' => $inst['afzenderEmail']], 'list_ids' => $m['lijsten']];
+    if ($m['voorbeeldtekst'] !== '') $velden['previewtext'] = $m['voorbeeldtekst'];
+    if ($inst['antwoordEmail'] !== '') $velden['reply_to'] = $inst['antwoordEmail'];
+    $lid = mail_extern_id($m, 'laposta');
+    if ($lid) {
+        [$st, $json, $fout] = laposta_aanroep('POST', '/campaign/' . rawurlencode($lid), $velden);
+    } else {
+        $velden['type'] = 'regular';
+        [$st, $json, $fout] = laposta_aanroep('POST', '/campaign', $velden);
+        if (!$fout) { $lid = $json['campaign']['campaign_id'] ?? null; if (!$lid) $fout = 'Laposta gaf geen campagne-nummer terug.'; }
+    }
+    $u['id'] = $lid;
+    if ($fout) { $u['fout'] = 'Laposta: ' . $fout; return $u; }
+    $u['concept'] = true;
+    [$st, $json, $fout] = laposta_aanroep('POST', '/campaign/' . rawurlencode($lid) . '/content', ['html' => mail_render($m, 'laposta'), 'inline_css' => 'true']);
+    if ($fout) { $u['fout'] = 'Laposta (inhoud): ' . $fout; return $u; }
+    foreach ((array)($json['campaign']['report'] ?? $json['report'] ?? []) as $r) { if (is_string($r)) $u['meldingen'][] = $r; elseif (is_array($r) && !empty($r['message'])) $u['meldingen'][] = (string)$r['message']; }
+    if ($dt) {
+        [$st, $json, $fout] = laposta_aanroep('POST', '/campaign/' . rawurlencode($lid) . '/action/schedule', ['delivery_requested' => $dt->format('Y-m-d H:i:s')]);
+        if ($fout) { $u['fout'] = sprintf('De e-mail staat als concept in %s, maar inplannen lukte niet: ', 'Laposta') . $fout; return $u; }
+        $u['ingepland'] = true;
+    }
+    return $u;
+}
+
+function mail_doorzet_mailchimp($m, $inst, $dt) {
+    $u = mail_uitkomst();
+    if (count($m['lijsten']) > 1) $u['meldingen'][] = 'Mailchimp gebruikt één lijst per campagne: alleen de eerste gekozen lijst is gebruikt.';
+    $inst_reply = $inst['antwoordEmail'] !== '' ? $inst['antwoordEmail'] : $inst['afzenderEmail'];
+    $settings = ['subject_line' => $m['onderwerp'], 'title' => $m['naam'], 'from_name' => $inst['afzenderNaam'], 'reply_to' => $inst_reply];
+    if ($m['voorbeeldtekst'] !== '') $settings['preview_text'] = $m['voorbeeldtekst'];
+    $body = ['recipients' => ['list_id' => $m['lijsten'][0]], 'settings' => $settings];
+    $cid = mail_extern_id($m, 'mailchimp');
+    if ($cid) {
+        [$st, $json, $fout] = mailchimp_aanroep('PATCH', '/campaigns/' . rawurlencode($cid), $body);
+    } else {
+        $body['type'] = 'regular';
+        [$st, $json, $fout] = mailchimp_aanroep('POST', '/campaigns', $body);
+        if (!$fout) { $cid = $json['id'] ?? null; if (!$cid) $fout = sprintf('%s gaf geen campagne-nummer terug.', 'Mailchimp'); }
+    }
+    $u['id'] = $cid;
+    if ($fout) { $u['fout'] = 'Mailchimp: ' . $fout; return $u; }
+    $u['concept'] = true;
+    [$st, $json, $fout] = mailchimp_aanroep('PUT', '/campaigns/' . rawurlencode($cid) . '/content', ['html' => mail_render($m, 'mailchimp')]);
+    if ($fout) { $u['fout'] = sprintf('%s (inhoud): ', 'Mailchimp') . $fout; return $u; }
+    if ($dt) {
+        $utc = (clone $dt)->setTimezone(new DateTimeZone('UTC'));
+        [$st, $json, $fout] = mailchimp_aanroep('POST', '/campaigns/' . rawurlencode($cid) . '/actions/schedule', ['schedule_time' => $utc->format('Y-m-d\TH:i:s') . '+00:00']);
+        if ($fout) { $u['fout'] = sprintf('De e-mail staat als concept in %s, maar inplannen lukte niet: ', 'Mailchimp') . $fout; return $u; }
+        $u['ingepland'] = true;
+    }
+    return $u;
+}
+
+function mail_doorzet_brevo($m, $inst, $dt) {
+    $u = mail_uitkomst();
+    $body = ['name' => $m['naam'], 'subject' => $m['onderwerp'], 'sender' => ['name' => $inst['afzenderNaam'], 'email' => $inst['afzenderEmail']],
+        'htmlContent' => mail_render($m, 'brevo'), 'recipients' => ['listIds' => array_map('intval', $m['lijsten'])]];
+    if ($inst['antwoordEmail'] !== '') $body['replyTo'] = $inst['antwoordEmail'];
+    if ($m['voorbeeldtekst'] !== '') $body['previewText'] = $m['voorbeeldtekst'];
+    if ($dt) $body['scheduledAt'] = $dt->format('c');
+    $cid = mail_extern_id($m, 'brevo');
+    if ($cid) {
+        [$st, $json, $fout] = brevo_aanroep('PUT', '/emailCampaigns/' . rawurlencode($cid), $body);
+    } else {
+        [$st, $json, $fout] = brevo_aanroep('POST', '/emailCampaigns', $body);
+        if (!$fout) { $cid = $json['id'] ?? null; if (!$cid) $fout = sprintf('%s gaf geen campagne-nummer terug.', 'Brevo'); }
+    }
+    $u['id'] = $cid ? (string)$cid : null;
+    if ($fout) { $u['fout'] = 'Brevo: ' . $fout; return $u; }
+    $u['concept'] = true;
+    if ($dt) $u['ingepland'] = true;
+    return $u;
 }
