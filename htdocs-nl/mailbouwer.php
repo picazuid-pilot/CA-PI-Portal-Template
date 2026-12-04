@@ -168,6 +168,7 @@ const TYPES = {
   filmpje: { naam: 'Filmpje (link)', icoon: '▶', velden: [['url', 'Link naar het filmpje (YouTube e.d.)', 'url'], ['titel', 'Tekst bij de link', 'tekst']], nieuw: () => ({ url: '', titel: 'Bekijk het filmpje' }) },
   sociaal: { naam: 'Sociale media', icoon: '@', velden: [['uitlijning', 'Uitlijning', 'uitlijning']], nieuw: () => ({ links: {}, uitlijning: 'center' }) },
 };
+Object.values(TYPES).forEach(t => t.velden.push(['achtergrond', 'Achtergrondkleur van dit blok', 'kleurblok']));
 const NETWERKEN = { facebook: 'Facebook', instagram: 'Instagram', x: 'X', linkedin: 'LinkedIn', youtube: 'YouTube', website: 'Website' };
 const KLEUREN = [['achtergrond', 'Achtergrond'], ['kaart', 'Vlak met inhoud'], ['tekst', 'Tekst'], ['titel', 'Titels'], ['knop', 'Knop'], ['knoptekst', 'Tekst op knop'], ['link', 'Links']];
 const LETTERTYPEN = { arial: 'Arial', verdana: 'Verdana', tahoma: 'Tahoma', trebuchet: 'Trebuchet MS', georgia: 'Georgia', times: 'Times New Roman' };
@@ -208,6 +209,7 @@ function veldHtml(i, f, b) {
   if (soort === 'tekst') inv = `<input type="text" ${dis} value="${esc(w)}" oninput="wijzig(${i},${pad},this.value)">`;
   else if (soort === 'url') inv = `<input type="url" ${dis} value="${esc(w)}" placeholder="https://" oninput="wijzig(${i},${pad},this.value)">`;
   else if (soort === 'schuif') inv = `<input type="range" ${dis} min="10" max="100" step="5" value="${esc(w ?? 100)}" style="width:80%;" oninput="this.nextElementSibling.textContent=this.value+' %'; wijzig(${i},${pad},this.value)"> <span>${esc(w ?? 100)} %</span>`;
+  else if (soort === 'kleurblok') inv = `<input type="color" ${dis} value="${esc(w || '#ffffff')}" oninput="wijzig(${i},${pad},this.value)"> <button class="secondary" ${dis} onclick="wijzig(${i},${pad},'',true)">Geen</button> <span class="mb-hint">${w ? esc(w) : ''}</span>`;
   else if (soort === 'getal') inv = `<input type="number" ${dis} min="8" max="100" value="${esc(w)}" oninput="wijzig(${i},${pad},this.value)">`;
   else if (soort === 'tekstvlak') inv = `<textarea ${dis} oninput="wijzig(${i},${pad},this.value)">${esc(w)}</textarea><div class="mb-hint">**vet**, [linktekst](https://adres), regels die met “- ” beginnen worden een opsomming, lege regel = nieuwe alinea.</div>`;
   else if (soort === 'uitlijning') inv = `<select ${dis} onchange="wijzig(${i},${pad},this.value)">${[['left', 'Links'], ['center', 'Midden'], ['right', 'Rechts']].map(([v, n]) => `<option value="${v}" ${w === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;

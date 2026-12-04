@@ -135,7 +135,7 @@ function mail_blokken_schoon($lijst) {
     $uit = [];
     foreach (is_array($lijst) ? $lijst : [] as $b) {
         $s = mail_blok_schoon($b);
-        if ($s) $uit[] = $s;
+        if ($s) { $s['achtergrond'] = (is_array($b) && isset($b['achtergrond']) && is_string($b['achtergrond']) && preg_match('/^#[0-9a-fA-F]{6}$/', $b['achtergrond'])) ? strtolower($b['achtergrond']) : ''; $uit[] = $s; }
         if (count($uit) >= MAIL_MAX_BLOKKEN) break;
     }
     return $uit;
@@ -198,7 +198,16 @@ function mail_youtube_id($url) {
     return preg_match('/^[A-Za-z0-9_\-]{6,20}$/', (string)$id) ? $id : '';
 }
 
+/** Optional per-block background colour around the block's row. */
 function mail_blok_html($b, $stijl) {
+    $h = mail_blok_html_basis($b, $stijl);
+    $bg = $b['achtergrond'] ?? '';
+    if ($h === '' || !preg_match('/^#[0-9a-f]{6}$/', $bg)) return $h;
+    $h = preg_replace('/^<tr><td /', '<tr><td bgcolor="' . $bg . '" ', $h, 1);
+    return preg_replace('/style="/', 'style="background:' . $bg . ';', $h, 1);
+}
+
+function mail_blok_html_basis($b, $stijl) {
     $font = $stijl['font'];
     $pad = 'padding:12px 30px;';
     switch ($b['type']) {
