@@ -188,3 +188,13 @@ const ROLES = [
 // Haal de twee slashes voor de regel hieronder weg om het aan te zetten,
 // bijv. voor een presentatie. Laat het uit op een live portaal met echte data.
 // define('DEMO_ACCOUNT_ENABLED', true);
+
+// ---- E-mailbouwer / Laposta (optioneel) -----------------------------------
+// De e-mailbouwer (Campagnes -> Online -> "E-mail bouwen") bouwt de e-mail in het
+// portaal en zet hem door naar Laposta; Laposta verstuurt, beheert de lijsten en
+// de afmeldlink. IT vult de Laposta API-sleutel in de bouwer zelf in
+// ("Laposta-koppeling"); hij wordt alleen op de server bewaard (data/laposta_sleutel.php).
+// Je kunt hem ook hier zetten (dan is hij niet via het scherm te wijzigen):
+// define('LAPOSTA_API_KEY', '...');
+// Tijdzone van je Laposta-account, voor de uitvoerdatum en -tijd:
+// define('MAIL_TIMEZONE', 'Europe/Amsterdam');

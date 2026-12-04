@@ -920,9 +920,9 @@ async function laadKleuren() {
   kleurenData = data.kleuren;
 }
 
-const typeLabel = { reservering: 'Reservering', voorlichting: 'Voorlichting', evenement: 'Evenement', district_vergadering: 'District-vergadering', area_vergadering: 'Area-vergadering', overig: 'Overig' };
+const typeLabel = { mailcampagne: 'E-mailcampagne', reservering: 'Reservering', voorlichting: 'Voorlichting', evenement: 'Evenement', district_vergadering: 'District-vergadering', area_vergadering: 'Area-vergadering', overig: 'Overig' };
 const typeKleurSleutel = { voorlichting: 'voorlichting_event', district_vergadering: 'district_vergadering', area_vergadering: 'area_vergadering' };
-function kleurVoorItem(item) { if (item.type === 'reservering') return '#7a5cc7'; return kleurenData[typeKleurSleutel[item.type]] || '#9aa3a0'; }
+function kleurVoorItem(item) { if (item.type === 'reservering') return '#7a5cc7'; if (item.type === 'mailcampagne') return '#d9822b'; return kleurenData[typeKleurSleutel[item.type]] || '#9aa3a0'; }
 
 async function laadAgenda() {
   if (!Object.keys(kleurenData).length) await laadKleuren();
@@ -957,7 +957,7 @@ function renderAgendaLijst() {
         ${betrokkenen.length ? `<span style="font-size:12px; color:var(--grey);">Met: ${betrokkenen.map(b => escapeHtml(b.naam || b)).join(', ')}</span>` : ''}
       </div>
       <div style="white-space:nowrap;">
-        ${item.alleenLezen ? `<button class="secondary" onclick="toonView('reserveren')">Beheren</button>` : `${!item.voorlichtingId ? `<button class="secondary" onclick="openAgendaForm(${escapeHtml(JSON.stringify(item))})">Bewerken</button> ` : ''}
+        ${item.alleenLezen ? (item.type === 'mailcampagne' ? `<a class="secondary" style="padding:6px 12px; border-radius:6px; text-decoration:none;" href="mailbouwer.php?id=${encodeURIComponent(item.mailId)}">Openen</a>` : `<button class="secondary" onclick="toonView('reserveren')">Beheren</button>`) : `${!item.voorlichtingId ? `<button class="secondary" onclick="openAgendaForm(${escapeHtml(JSON.stringify(item))})">Bewerken</button> ` : ''}
         <button class="secondary" onclick="agendaVerwijderen('${item.id}')">✕</button>`}
       </div>
     </div>`;

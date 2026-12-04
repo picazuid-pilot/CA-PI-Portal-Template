@@ -87,13 +87,29 @@ if (empty($_SESSION['user_id'])) {
 
     <div class="toolbar" style="margin-top:26px; margin-bottom:0;">
       <strong>Campagnes — Online</strong>
-      <button class="primary" onclick="openNieuweCampagne('online')">+ Nieuwe campagne (online)</button>
+      <span style="display:flex; gap:8px; flex-wrap:wrap;">
+        <?php if (heeft_rol(['admin', 'voorzitter', 'media_coordinator', 'social_media_coordinator'])): ?>
+        <a class="primary" style="padding:8px 14px; border-radius:6px; text-decoration:none; background:var(--primary); color:#fff;" href="mailbouwer.php">✉ E-mail bouwen</a>
+        <?php endif; ?>
+        <button class="primary" onclick="openNieuweCampagne('online')">+ Nieuwe campagne (online)</button>
+      </span>
     </div>
     <p style="color:var(--grey); font-size:12px; margin:4px 0 10px;">Social media, Laposta e.d. — goedkeuring door de Coördinator Social Media.</p>
     <table>
       <thead><tr><th>Campagne</th><th>Datum</th><th>Kanaal</th><th># deelnemers</th><th>Status</th></tr></thead>
       <tbody id="campagnes-body-online"><tr><td colspan="5">Laden…</td></tr></tbody>
     </table>
+
+    <?php if (heeft_rol(['admin', 'voorzitter', 'media_coordinator', 'social_media_coordinator'])): ?>
+    <div class="toolbar" style="margin-top:26px; margin-bottom:0;">
+      <strong>E-mailcampagnes (Laposta)</strong>
+    </div>
+    <p style="color:var(--grey); font-size:12px; margin:4px 0 10px;">Gebouwd met de e-mailbouwer. De uitvoerdatum staat automatisch in de Gezamenlijke agenda.</p>
+    <table>
+      <thead><tr><th>E-mail</th><th>Onderwerp</th><th>Uitvoering</th><th>Status</th><th></th></tr></thead>
+      <tbody id="mails-body"><tr><td colspan="5">Laden…</td></tr></tbody>
+    </table>
+    <?php endif; ?>
   </div>
 
   <!-- ===== Modal: campagne afwijzen ===== -->
@@ -693,6 +709,23 @@ async function laadCampagnes() {
 
   document.getElementById('campagnes-body-fysiek').innerHTML = data.campagnes.filter(c => (c.type || 'fysiek') === 'fysiek').map(c => renderRij(c, magFysiekGoedkeuren)).join('') || '<tr><td colspan="5">Nog geen campagnes.</td></tr>';
   document.getElementById('campagnes-body-online').innerHTML = data.campagnes.filter(c => c.type === 'online').map(c => renderRij(c, magOnlineGoedkeuren)).join('') || '<tr><td colspan="5">Nog geen campagnes.</td></tr>';
+  laadMails();
+}
+
+async function laadMails() {
+  const body = document.getElementById('mails-body');
+  if (!body) return;
+  try {
+    const res = await fetch('api_mailbouwer.php?action=mail_list', { cache: 'no-store', credentials: 'same-origin' });
+    const data = await res.json();
+    if (!res.ok) { body.innerHTML = '<tr><td colspan="5">' + escapeHtml(data.error || 'Laden mislukt') + '</td></tr>'; return; }
+    const statusTekst = { concept: 'Concept', doorgezet: 'Concept in Laposta', ingepland: 'Ingepland', verzonden: 'Verzonden' };
+    body.innerHTML = data.mails.map(m => `<tr>
+      <td><strong>${escapeHtml(m.naam)}</strong></td><td>${escapeHtml(m.onderwerp || '—')}</td>
+      <td>${m.uitvoerDatum ? escapeHtml(m.uitvoerDatum + ' ' + (m.uitvoerTijd || '')) : '—'}</td>
+      <td>${escapeHtml(statusTekst[m.status] || m.status)}</td>
+      <td><a href="mailbouwer.php?id=${encodeURIComponent(m.id)}">${m.status === 'ingepland' || m.status === 'verzonden' ? 'Bekijken' : 'Openen'}</a></td></tr>`).join('') || '<tr><td colspan="5">Nog geen e-mailcampagnes. Klik op “E-mail bouwen”.</td></tr>';
+  } catch (e) { body.innerHTML = '<tr><td colspan="5">Laden mislukt.</td></tr>'; }
 }
 
 async function campagneGoedkeuren(id) {

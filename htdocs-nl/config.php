@@ -92,7 +92,7 @@ if (is_demo_gebruiker() && !in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET'
 // actienaam een wijzigend werkwoord bevat, eist daarom POST (of PUT/DELETE).
 // Nieuwe wijzigende actie? Geef 'm een naam met zo'n werkwoord (create, update,
 // delete, upload, bijwerken, verwijderen, ...) en dit werkt vanzelf.
-define('MUTERENDE_ACTIE_PATROON', '/(create|update|delete|upsert|import|upload|bijwerken|verwijderen|aanmaken|herordenen|verplaatsen|besluit|afwijzen|goedkeuren|inplannen|aanmelden|afmelden|toggle|verifieren|afhandelen|uitbetaald|indienen|vervangen|hernoemen|samenvoegen|wissen|herstellen|versturen|intrekken|beslissen|annuleren|_add|abonnement)|^(reset|set)$/');
+define('MUTERENDE_ACTIE_PATROON', '/(create|update|delete|upsert|import|upload|bijwerken|verwijderen|aanmaken|herordenen|verplaatsen|besluit|afwijzen|goedkeuren|inplannen|aanmelden|afmelden|toggle|verifieren|afhandelen|uitbetaald|indienen|vervangen|hernoemen|samenvoegen|wissen|herstellen|versturen|intrekken|beslissen|annuleren|doorzetten|_add|abonnement)|^(reset|set)$/');
 $__script = basename($_SERVER['SCRIPT_NAME'] ?? '');
 $__actie = (string)($_GET['action'] ?? '');
 if ($__actie !== ''
@@ -359,7 +359,7 @@ function veilige_token() {
  * STARTTLS (poort 587, zoals Gmail) en directe SSL (poort 465).
  * Geeft true/false terug; gooit nooit een fout naar de gebruiker.
  */
-function smtp_send($to, $subject, $body) {
+function smtp_send($to, $subject, $body, $html = false) {
     if (!defined('SMTP_HOST') || SMTP_HOST === '') return false;
 
     $host = (int)SMTP_PORT === 465 ? 'ssl://' . SMTP_HOST : SMTP_HOST;
@@ -405,7 +405,9 @@ function smtp_send($to, $subject, $body) {
     $headers = "From: " . DISTRICT_NAME . " <" . SMTP_FROM . ">\r\n"
         . "To: <$to>\r\n"
         . "Subject: =?UTF-8?B?" . base64_encode($subject) . "?=\r\n"
-        . "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n";
+        . "MIME-Version: 1.0\r\nContent-Type: " . ($html ? 'text/html' : 'text/plain') . "; charset=UTF-8\r\n"
+        . ($html ? "Content-Transfer-Encoding: base64\r\n" : '') . "\r\n";
+    if ($html) $body = chunk_split(base64_encode($body));
     fwrite($smtp, $headers . str_replace("\n.", "\n..", $body) . "\r\n.\r\n");
     $read();
     $cmd("QUIT");

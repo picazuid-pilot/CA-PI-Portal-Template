@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/config.php';
 require_once __DIR__ . '/lib_reserveringen.php';
+require_once __DIR__ . '/lib_mail.php';
 header('Content-Type: application/json; charset=utf-8');
 
 $action = $_GET['action'] ?? '';
@@ -396,6 +397,18 @@ switch ($action) {
                     'createdBy' => $r['naam'], 'createdAt' => $r['createdAt'],
                 ];
             }
+        }
+        // E-mailcampagnes met een uitvoerdatum staan als alleen-lezen punt in de agenda (de datum wijzig je in de mailbouwer).
+        foreach (mail_alle() as $mc) {
+            if (($mc['uitvoerDatum'] ?? '') === '') continue;
+            $st = $mc['status'] ?? 'concept';
+            $out[] = [
+                'id' => 'mail-' . $mc['id'], 'titel' => '✉ E-mail: ' . ($mc['naam'] ?? ''),
+                'type' => 'mailcampagne', 'datum' => $mc['uitvoerDatum'], 'tijd' => $mc['uitvoerTijd'] ?? '', 'locatie' => '',
+                'omschrijving' => 'Onderwerp: ' . ($mc['onderwerp'] ?? '') . ' — ' . ($st === 'ingepland' ? 'ingepland in Laposta' : ($st === 'verzonden' ? 'verzonden' : ($st === 'doorgezet' ? 'concept in Laposta' : 'concept (nog niet doorgezet)'))),
+                'voorlichtingId' => null, 'betrokkenen' => [], 'alleenLezen' => true, 'mailId' => $mc['id'],
+                'createdBy' => $mc['createdByNaam'] ?? '', 'createdAt' => $mc['createdAt'] ?? 0,
+            ];
         }
         usort($out, fn($a, $b) => strcmp(($a['datum'] ?? '') . ($a['tijd'] ?? ''), ($b['datum'] ?? '') . ($b['tijd'] ?? '')));
         respond(['agenda' => $out]);

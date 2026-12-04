@@ -225,3 +225,13 @@ const ROLES = [
 // Remove the two slashes in front of the line below to switch it on, e.g.
 // for a presentation. Leave it off on a live portal with real data.
 // define('DEMO_ACCOUNT_ENABLED', true);
+
+// ---- Email builder / Laposta (optional) --------------------------------
+// The email builder (Campaigns -> Online -> "Build email") builds the email in
+// the portal and pushes it to Laposta, which sends it, handles the lists and the
+// unsubscribe link. IT enters the Laposta API key in the builder itself
+// ("Laposta connection"); it is stored on the server only (data/laposta_sleutel.php).
+// You can also set it here instead (then it cannot be changed from the screen):
+// define('LAPOSTA_API_KEY', '...');
+// Timezone of your Laposta account, used for the send date and time:
+// define('MAIL_TIMEZONE', 'Europe/Amsterdam');

@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/config.php';
 require_once __DIR__ . '/lib_reservations.php';
+require_once __DIR__ . '/lib_mail.php';
 header('Content-Type: application/json; charset=utf-8');
 
 $action = $_GET['action'] ?? '';
@@ -397,6 +398,18 @@ switch ($action) {
                     'createdBy' => $r['naam'], 'createdAt' => $r['createdAt'],
                 ];
             }
+        }
+        // Email campaigns with a send date appear as a read-only item in the agenda (change the date in the email builder).
+        foreach (mail_alle() as $mc) {
+            if (($mc['uitvoerDatum'] ?? '') === '') continue;
+            $st = $mc['status'] ?? 'concept';
+            $out[] = [
+                'id' => 'mail-' . $mc['id'], 'titel' => '✉ Email: ' . ($mc['naam'] ?? ''),
+                'type' => 'mailcampagne', 'datum' => $mc['uitvoerDatum'], 'tijd' => $mc['uitvoerTijd'] ?? '', 'locatie' => '',
+                'omschrijving' => 'Subject: ' . ($mc['onderwerp'] ?? '') . ' — ' . ($st === 'ingepland' ? 'scheduled in Laposta' : ($st === 'verzonden' ? 'sent' : ($st === 'doorgezet' ? 'draft in Laposta' : 'draft (not yet pushed)'))),
+                'voorlichtingId' => null, 'betrokkenen' => [], 'alleenLezen' => true, 'mailId' => $mc['id'],
+                'createdBy' => $mc['createdByNaam'] ?? '', 'createdAt' => $mc['createdAt'] ?? 0,
+            ];
         }
         usort($out, fn($a, $b) => strcmp(($a['datum'] ?? '') . ($a['tijd'] ?? ''), ($b['datum'] ?? '') . ($b['tijd'] ?? '')));
         respond(['agenda' => $out]);
