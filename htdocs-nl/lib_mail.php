@@ -99,7 +99,8 @@ function mail_blok_schoon($b) {
         case 'tekst':
             return ['type' => $type, 'tekst' => mail_tekst($b['tekst'] ?? '', 5000), 'uitlijning' => mail_uitlijning($b['uitlijning'] ?? 'left')];
         case 'afbeelding':
-            return ['type' => $type, 'src' => mail_afbeelding_bron($b['src'] ?? ''), 'alt' => mail_een_regel($b['alt'] ?? '', 200), 'link' => mail_url($b['link'] ?? ''), 'volledig' => !empty($b['volledig'])];
+            return ['type' => $type, 'src' => mail_afbeelding_bron($b['src'] ?? ''), 'alt' => mail_een_regel($b['alt'] ?? '', 200), 'link' => mail_url($b['link'] ?? ''), 'volledig' => !empty($b['volledig']),
+                'breedte' => max(10, min(100, (int)($b['breedte'] ?? 100))), 'uitlijning' => mail_uitlijning($b['uitlijning'] ?? 'center')];
         case 'tekstafbeelding':
             return ['type' => $type, 'src' => mail_afbeelding_bron($b['src'] ?? ''), 'alt' => mail_een_regel($b['alt'] ?? '', 200), 'positie' => (($b['positie'] ?? '') === 'rechts') ? 'rechts' : 'links',
                 'titel' => mail_een_regel($b['titel'] ?? '', 200), 'tekst' => mail_tekst($b['tekst'] ?? '', 3000), 'knopLabel' => mail_een_regel($b['knopLabel'] ?? '', 60), 'knopUrl' => mail_url($b['knopUrl'] ?? '')];
@@ -214,9 +215,10 @@ function mail_blok_html($b, $stijl) {
         case 'afbeelding': {
             $src = mail_afbeelding_absoluut($b['src']);
             if ($src === '') return '';
-            $img = '<img src="' . mail_e($src) . '" alt="' . mail_e($b['alt']) . '" width="' . ($b['volledig'] ? 600 : 540) . '" style="display:block;width:100%;max-width:100%;height:auto;border:0;">';
+            $px = $b['volledig'] ? 600 : max(40, (int)round(540 * $b['breedte'] / 100));
+            $img = '<img src="' . mail_e($src) . '" alt="' . mail_e($b['alt']) . '" width="' . $px . '" style="display:inline-block;width:' . ($b['volledig'] ? '100%' : $px . 'px') . ';max-width:100%;height:auto;border:0;">';
             if ($b['link'] !== '') $img = '<a href="' . mail_e($b['link']) . '">' . $img . '</a>';
-            return '<tr><td style="' . ($b['volledig'] ? 'padding:0;' : 'padding:12px 30px;') . 'line-height:0;font-size:0;">' . $img . '</td></tr>';
+            return '<tr><td style="' . ($b['volledig'] ? 'padding:0;' : 'padding:12px 30px;') . 'text-align:' . ($b['volledig'] ? 'left' : $b['uitlijning']) . ';line-height:0;font-size:0;">' . $img . '</td></tr>';
         }
         case 'tekstafbeelding': {
             $src = mail_afbeelding_absoluut($b['src']);

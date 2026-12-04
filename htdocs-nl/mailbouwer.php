@@ -159,7 +159,7 @@ const post = (actie, body, query = '') => api(actie, { method: 'POST', headers: 
 const TYPES = {
   titel: { naam: 'Titel', icoon: 'H', velden: [['tekst', 'Titel', 'tekst'], ['niveau', 'Grootte', 'keuze', [['1', 'Groot'], ['2', 'Kleiner']]], ['uitlijning', 'Uitlijning', 'uitlijning']], nieuw: () => ({ tekst: 'Titel van dit blok', niveau: 1, uitlijning: 'left' }) },
   tekst: { naam: 'Tekst', icoon: '¶', velden: [['tekst', 'Tekst', 'tekstvlak'], ['uitlijning', 'Uitlijning', 'uitlijning']], nieuw: () => ({ tekst: 'Schrijf hier je tekst.', uitlijning: 'left' }) },
-  afbeelding: { naam: 'Afbeelding', icoon: '🖼', velden: [['src', 'Afbeelding', 'afbeelding'], ['alt', 'Omschrijving (voor als de afbeelding niet laadt)', 'tekst'], ['link', 'Link bij klikken (optioneel)', 'url'], ['volledig', 'Over de volle breedte', 'vink']], nieuw: () => ({ src: '', alt: '', link: '', volledig: false }) },
+  afbeelding: { naam: 'Afbeelding', icoon: '🖼', velden: [['src', 'Afbeelding', 'afbeelding'], ['alt', 'Omschrijving (voor als de afbeelding niet laadt)', 'tekst'], ['link', 'Link bij klikken (optioneel)', 'url'], ['breedte', 'Breedte van de afbeelding', 'schuif'], ['uitlijning', 'Uitlijning', 'uitlijning'], ['volledig', 'Over de volle breedte', 'vink']], nieuw: () => ({ src: '', alt: '', link: '', volledig: false, breedte: 100, uitlijning: 'center' }) },
   tekstafbeelding: { naam: 'Tekst + afbeelding', icoon: '▥', velden: [['src', 'Afbeelding', 'afbeelding'], ['alt', 'Omschrijving afbeelding', 'tekst'], ['positie', 'Afbeelding staat', 'keuze', [['links', 'Links'], ['rechts', 'Rechts']]], ['titel', 'Titel', 'tekst'], ['tekst', 'Tekst', 'tekstvlak'], ['knopLabel', 'Knoptekst (optioneel)', 'tekst'], ['knopUrl', 'Knoplink', 'url']], nieuw: () => ({ src: '', alt: '', positie: 'links', titel: 'Titel', tekst: 'Schrijf hier je tekst.', knopLabel: '', knopUrl: '' }) },
   kolommen: { naam: 'Kolommen', icoon: '▥▥', velden: [['aantal', 'Aantal kolommen', 'keuze', [['2', '2'], ['3', '3']], true]], nieuw: () => ({ aantal: 2, kolommen: [{ titel: 'Kolom 1', tekst: 'Tekst' }, { titel: 'Kolom 2', tekst: 'Tekst' }, { titel: '', tekst: '' }] }) },
   knop: { naam: 'Knop', icoon: '⬭', velden: [['label', 'Tekst op de knop', 'tekst'], ['url', 'Link (https://…)', 'url'], ['uitlijning', 'Uitlijning', 'uitlijning']], nieuw: () => ({ label: 'Lees meer', url: '', uitlijning: 'center' }) },
@@ -207,6 +207,7 @@ function veldHtml(i, f, b) {
   let inv = '';
   if (soort === 'tekst') inv = `<input type="text" ${dis} value="${esc(w)}" oninput="wijzig(${i},${pad},this.value)">`;
   else if (soort === 'url') inv = `<input type="url" ${dis} value="${esc(w)}" placeholder="https://" oninput="wijzig(${i},${pad},this.value)">`;
+  else if (soort === 'schuif') inv = `<input type="range" ${dis} min="10" max="100" step="5" value="${esc(w ?? 100)}" style="width:80%;" oninput="this.nextElementSibling.textContent=this.value+' %'; wijzig(${i},${pad},this.value)"> <span>${esc(w ?? 100)} %</span>`;
   else if (soort === 'getal') inv = `<input type="number" ${dis} min="8" max="100" value="${esc(w)}" oninput="wijzig(${i},${pad},this.value)">`;
   else if (soort === 'tekstvlak') inv = `<textarea ${dis} oninput="wijzig(${i},${pad},this.value)">${esc(w)}</textarea><div class="mb-hint">**vet**, [linktekst](https://adres), regels die met “- ” beginnen worden een opsomming, lege regel = nieuwe alinea.</div>`;
   else if (soort === 'uitlijning') inv = `<select ${dis} onchange="wijzig(${i},${pad},this.value)">${[['left', 'Links'], ['center', 'Midden'], ['right', 'Rechts']].map(([v, n]) => `<option value="${v}" ${w === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
@@ -252,7 +253,7 @@ function tekenBlokken() {
 function schakel(i) { openBlok = openBlok === i ? -1 : i; tekenBlokken(); }
 function wijzig(i, pad, w, hertekenen = false) {
   const b = mail.blokken[i];
-  if (pad === 'niveau' || pad === 'aantal' || pad === 'hoogte') w = Number(w);
+  if (pad === 'niveau' || pad === 'aantal' || pad === 'hoogte' || pad === 'breedte') w = Number(w);
   setPad(b, pad, w);
   if (hertekenen) tekenBlokken();
   markeerWijziging();

@@ -159,7 +159,7 @@ const post = (actie, body, query = '') => api(actie, { method: 'POST', headers: 
 const TYPES = {
   titel: { naam: 'Title', icoon: 'H', velden: [['tekst', 'Title', 'tekst'], ['niveau', 'Size', 'keuze', [['1', 'Large'], ['2', 'Smaller']]], ['uitlijning', 'Alignment', 'uitlijning']], nieuw: () => ({ tekst: 'Title of this block', niveau: 1, uitlijning: 'left' }) },
   tekst: { naam: 'Text', icoon: '¶', velden: [['tekst', 'Text', 'tekstvlak'], ['uitlijning', 'Alignment', 'uitlijning']], nieuw: () => ({ tekst: 'Write your text here.', uitlijning: 'left' }) },
-  afbeelding: { naam: 'Image', icoon: '🖼', velden: [['src', 'Image', 'afbeelding'], ['alt', 'Description (shown if the image does not load)', 'tekst'], ['link', 'Link when clicked (optional)', 'url'], ['volledig', 'Full width', 'vink']], nieuw: () => ({ src: '', alt: '', link: '', volledig: false }) },
+  afbeelding: { naam: 'Image', icoon: '🖼', velden: [['src', 'Image', 'afbeelding'], ['alt', 'Description (shown if the image does not load)', 'tekst'], ['link', 'Link when clicked (optional)', 'url'], ['breedte', 'Image width', 'schuif'], ['uitlijning', 'Alignment', 'uitlijning'], ['volledig', 'Full width', 'vink']], nieuw: () => ({ src: '', alt: '', link: '', volledig: false, breedte: 100, uitlijning: 'center' }) },
   tekstafbeelding: { naam: 'Text + image', icoon: '▥', velden: [['src', 'Image', 'afbeelding'], ['alt', 'Image description', 'tekst'], ['positie', 'Image position', 'keuze', [['links', 'Left'], ['rechts', 'Right']]], ['titel', 'Title', 'tekst'], ['tekst', 'Text', 'tekstvlak'], ['knopLabel', 'Button text (optional)', 'tekst'], ['knopUrl', 'Button link', 'url']], nieuw: () => ({ src: '', alt: '', positie: 'links', titel: 'Title', tekst: 'Write your text here.', knopLabel: '', knopUrl: '' }) },
   kolommen: { naam: 'Columns', icoon: '▥▥', velden: [['aantal', 'Number of columns', 'keuze', [['2', '2'], ['3', '3']], true]], nieuw: () => ({ aantal: 2, kolommen: [{ titel: 'Column 1', tekst: 'Text' }, { titel: 'Column 2', tekst: 'Text' }, { titel: '', tekst: '' }] }) },
   knop: { naam: 'Button', icoon: '⬭', velden: [['label', 'Button text', 'tekst'], ['url', 'Link (https://…)', 'url'], ['uitlijning', 'Alignment', 'uitlijning']], nieuw: () => ({ label: 'Read more', url: '', uitlijning: 'center' }) },
@@ -207,6 +207,7 @@ function veldHtml(i, f, b) {
   let inv = '';
   if (soort === 'tekst') inv = `<input type="text" ${dis} value="${esc(w)}" oninput="wijzig(${i},${pad},this.value)">`;
   else if (soort === 'url') inv = `<input type="url" ${dis} value="${esc(w)}" placeholder="https://" oninput="wijzig(${i},${pad},this.value)">`;
+  else if (soort === 'schuif') inv = `<input type="range" ${dis} min="10" max="100" step="5" value="${esc(w ?? 100)}" style="width:80%;" oninput="this.nextElementSibling.textContent=this.value+' %'; wijzig(${i},${pad},this.value)"> <span>${esc(w ?? 100)} %</span>`;
   else if (soort === 'getal') inv = `<input type="number" ${dis} min="8" max="100" value="${esc(w)}" oninput="wijzig(${i},${pad},this.value)">`;
   else if (soort === 'tekstvlak') inv = `<textarea ${dis} oninput="wijzig(${i},${pad},this.value)">${esc(w)}</textarea><div class="mb-hint">**bold**, [link text](https://address), lines starting with “- ” become a bullet list, blank line = new paragraph.</div>`;
   else if (soort === 'uitlijning') inv = `<select ${dis} onchange="wijzig(${i},${pad},this.value)">${[['left', 'Left'], ['center', 'Center'], ['right', 'Right']].map(([v, n]) => `<option value="${v}" ${w === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
@@ -252,7 +253,7 @@ function tekenBlokken() {
 function schakel(i) { openBlok = openBlok === i ? -1 : i; tekenBlokken(); }
 function wijzig(i, pad, w, hertekenen = false) {
   const b = mail.blokken[i];
-  if (pad === 'niveau' || pad === 'aantal' || pad === 'hoogte') w = Number(w);
+  if (pad === 'niveau' || pad === 'aantal' || pad === 'hoogte' || pad === 'breedte') w = Number(w);
   setPad(b, pad, w);
   if (hertekenen) tekenBlokken();
   markeerWijziging();
