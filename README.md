@@ -14,6 +14,7 @@ This repository is a **template**: it was extracted from a real, working distric
 <img width="460" height="246" alt="Screenshot from 2026-09-13 15-45-52" src="https://github.com/user-attachments/assets/e92fcf1d-755c-49cd-a0d8-32bb3c83719e" />
 
 Screenshots from the Dutch Portal:
+
 <img width="480" height="270" alt="dashboard" src="https://github.com/user-attachments/assets/f5ff034a-7c85-44e4-9c47-d337b81e1436" />
 <img width="480" height="270" alt="finance" src="https://github.com/user-attachments/assets/3f0cede7-e6c6-4e6b-9ac1-6dbecd15b6d4" />
 <img width="480" height="270" alt="leveranciersvergelijking" src="https://github.com/user-attachments/assets/ced21ea2-ed5b-4f6d-8580-78c0b93f2479" />
