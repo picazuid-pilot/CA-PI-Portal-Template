@@ -14,12 +14,12 @@ Highlights of the PI Work Portal template, newest first. Everything below is in 
   | Option | What it does |
   |---|---|
   | **Manual** | No connection: the planner keeps the plan and the calendar entry; you post yourself (copy the text per network) and mark it as posted. |
-  | **BrightBean Studio** | Open source, self-hostable (or hosted): uploads the media and creates one post per account, as a draft or scheduled, through its REST API. |
+  | **BrightBean Studio** | Open source with a free hosted version (or your own server): uploads the media and creates one post per account, as a draft or scheduled, through its REST API. |
   | **Postiz** | Open source (cloud or self-hosted): uploads the media and creates a draft or scheduled post per channel through its public API. |
 - **Partly failed? Try again:** per account you see what worked; "Try again" only repeats the accounts that failed, so nothing is posted twice. A pushed post can be withdrawn again.
 - **Calendar:** posts with a date appear in the shared calendar (read-only); withdrawn posts disappear.
 - **Safe by design:** API keys are stored on the server only and are never shown again; only the permanent IT admin can set them. The tool's address must be `https` and may not point to an internal network; pushing the same post twice at once is blocked; the total size of the media is capped.
-- **Status:** built against the public API descriptions of BrightBean Studio and Postiz and tested against mock servers only. BrightBean documents two API styles (self-hosted and hosted); the planner tries both automatically. Try your own account once with a draft before relying on scheduling. The tool itself does the publishing, so each network still has to be connected there (and approved by that network), and BrightBean or Postiz needs its own server or hosted plan: it does not run on the PHP hosting of the portal.
+- **Status:** built against the public API descriptions of BrightBean Studio and Postiz and tested against mock servers only. BrightBean has two APIs with different request styles (Studio and its paid API platform); the planner tries both automatically. Try your own account once with a draft before relying on scheduling. The tool itself does the publishing, so each network still has to be connected there (and approved by that network). **Cost and hosting (as of December 2026, according to the tools' own sites):** BrightBean Studio has a free hosted version (no server needed; leave the address empty) and Postiz Cloud is a paid subscription (from about $29 a month; its API allows 30 requests per hour). Both can also be self-hosted for free, but that needs your own server (not the PHP hosting of the portal) and a developer app per network.
 
 ### ✉ Email builder — build, export or send
 

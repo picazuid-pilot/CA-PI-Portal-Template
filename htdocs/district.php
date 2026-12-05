@@ -253,6 +253,7 @@ const ROLES = [
 // Preferably enter the address and API key of the tool in the planner (the key
 // is stored on the server only and is never shown again); if you would
 // rather fix them here:
+// BrightBean Studio: leave the address empty to use the free hosted version (https://studio.brightbean.xyz).
 // define('BRIGHTBEAN_URL', 'https://brightbean.your-domain.org');   // without /api/v1
 // define('BRIGHTBEAN_API_KEY', '...');
 // define('POSTIZ_URL', 'https://api.postiz.com/public/v1');         // ends in /public/v1

@@ -506,7 +506,7 @@ function mail_gekoppeld($p) { return mail_sleutel($p) !== ''; }
 function mail_http($naam, $methode, $url, $headers, $userpwd, $params, $opties = []) {
     if (!function_exists('curl_init')) return [0, null, 'cURL is missing on this server; the connection cannot work.'];
     $h = array_merge(['Accept: application/json'], $headers);
-    $opt = [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => (int)($opties['timeout'] ?? 40), CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_CUSTOMREQUEST => $methode];
+    $opt = [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => (int)($opties['timeout'] ?? 40), CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_CUSTOMREQUEST => $methode, CURLOPT_USERAGENT => 'PI-Werkportaal/1.0'];
     if ($userpwd !== null) $opt[CURLOPT_USERPWD] = $userpwd;
     if (!empty($opties['multipart'])) { $opt[CURLOPT_POSTFIELDS] = $opties['multipart']; $h[] = 'Expect:'; }
     elseif ($params !== null) { $opt[CURLOPT_POSTFIELDS] = json_encode($params, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); $h[] = 'Content-Type: application/json'; }
@@ -528,7 +528,7 @@ function mail_http($naam, $methode, $url, $headers, $userpwd, $params, $opties =
             if ($msg !== null) $msg = mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $msg)), 0, 300);
         }
         if ($status === 401 || $status === 403) $msg = sprintf('The %s API key is not accepted.', $naam);
-        if ($status === 429) $msg = sprintf('%s says: too many requests, try again in a minute.', $naam);
+        if ($status === 429) $msg = sprintf('%s says: too many requests (some services only allow a few requests per hour). Try again later.', $naam);
         return [$status, is_array($json) ? $json : null, $msg ?: sprintf('Unexpected response from %s (HTTP %d).', $naam, $status)];
     }
     return [$status, is_array($json) ? $json : [], null];

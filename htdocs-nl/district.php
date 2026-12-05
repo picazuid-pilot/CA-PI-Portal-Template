@@ -216,6 +216,7 @@ const ROLES = [
 // Adres en API-sleutel van de tool vul je bij voorkeur in de planner in (de
 // sleutel wordt alleen op de server bewaard en is nooit meer zichtbaar);
 // wil je ze liever hier vastleggen:
+// BrightBean Studio: laat het adres leeg voor de gratis gehoste versie (https://studio.brightbean.xyz).
 // define('BRIGHTBEAN_URL', 'https://brightbean.jouw-domein.nl');   // zonder /api/v1
 // define('BRIGHTBEAN_API_KEY', '...');
 // define('POSTIZ_URL', 'https://api.postiz.com/public/v1');        // eindigt op /public/v1
