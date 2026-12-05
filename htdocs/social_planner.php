@@ -63,6 +63,8 @@ $magInstellen = heeft_vaste_it();
   .sp-balk > div { height:100%; background:var(--primary); width:0; }
   .sp-resultaat { font-size:13px; padding:3px 0; }
   .sp-resultaat.fout { color:#8a1f11; }
+  .sp-cijfers { width:100%; font-size:13px; margin:4px 0; border-collapse:collapse; }
+  .sp-cijfers td { padding:1px 4px; border-bottom:1px solid #eee; }
 </style>
 </head>
 <body>
@@ -130,8 +132,14 @@ $magInstellen = heeft_vaste_it();
       <div id="sp-controle"></div>
       <div id="sp-kaarten"></div>
       <div id="sp-resultaten"></div>
+      <div id="sp-cijfers"></div>
       <div id="sp-acties" style="display:flex; flex-direction:column; gap:6px; margin-top:10px;"></div>
       <p class="sp-hint" id="sp-actiehint"></p>
+      <details id="sp-kanalen" style="display:none; margin-top:12px;"><summary style="cursor:pointer; font-size:13px;">Numbers of your channels (last 30 days)</summary>
+        <p class="sp-hint">Fetches the numbers of all connected channels from BrightBean. The key needs “Read analytics” for this.</p>
+        <button class="secondary" id="btn-kanalen" onclick="haalKanaalCijfers()">Fetch numbers</button>
+        <div id="sp-kanalen-uit"></div>
+      </details>
     </div>
   </div>
 </div>
@@ -146,8 +154,8 @@ $magInstellen = heeft_vaste_it();
     <div class="sp-veld" id="i-sleutelveld"><label for="i-sleutel"><span id="i-sleutellabel"></span> <span id="i-sleutelstatus" class="sp-badge"></span></label><input type="password" id="i-sleutel" autocomplete="off" placeholder="Leave empty to keep the current one"></div>
     <div class="sp-veld" id="i-wissenveld"><label><input type="checkbox" id="i-wissen"> Delete API key</label></div>
     <div class="sp-veld" id="i-dialectveld"><label for="i-dialect">Call style (only change if you get errors)</label>
-      <select id="i-dialect"><option value="auto">Automatic</option><option value="studio">BrightBean Studio (self-hosted)</option><option value="platform">BrightBean Platform (hosted)</option></select>
-      <div class="sp-hint">There are two descriptions of the BrightBean API. Automatic tries both and remembers what works.</div></div>
+      <select id="i-dialect"><option value="auto">Automatic (from the key and the address)</option><option value="studio">BrightBean Studio (self-hosted, older API)</option><option value="platform">BrightBean (hosted platform, key bb_live_…)</option></select>
+      <div class="sp-hint">Automatic recognises the hosted platform from a key starting with bb_live_ or from the address api-platform.brightbean.xyz.</div></div>
     <div id="i-melding"></div>
     <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
       <button class="secondary" onclick="document.getElementById('modal-koppeling').style.display='none'">Close</button>
@@ -232,6 +240,7 @@ async function laad(id) {
   neemOver(r.data.post, true); gewijzigd = false; melding('');
   history.replaceState(null, '', '?id=' + encodeURIComponent(id));
   tekenAlles();
+  if (stijlPlatform() && bericht.externProvider === 'brightbean' && ['doorgezet', 'ingepland'].includes(bericht.status)) statusVerversen(true);
 }
 function nieuw(stil) {
   if (!stil && gewijzigd && !vergrendeld && !confirm('Unsaved changes will be lost. Continue?')) return;
@@ -242,6 +251,7 @@ function nieuw(stil) {
 
 // ---------- Draw ----------
 function tekenAlles() {
+  $('sp-cijfers').innerHTML = '';
   tekenLijst(); zetVeldwaarden(); tekenMedia(); tekenAccounts(); tekenPerNetwerk(); tekenControle(); tekenResultaten(); tekenActies(); zetVergrendeling(); zetKop();
 }
 function zetKop() {
@@ -386,13 +396,63 @@ $('sp-kaarten').addEventListener('click', e => {
   const b = e.target.closest('button[data-kopieer]'); if (!b) return;
   const a = bericht.accountInfo[b.dataset.kopieer] || {}; kopieer(tekstVoor(a.netwerk || 'overig'));
 });
+const TOESTAND = { concept: 'draft in BrightBean', wacht: 'waiting for approval in BrightBean', goedgekeurd: 'approved', wijzigingen: 'changes requested', afgewezen: 'rejected in BrightBean', ingepland: 'scheduled', bezig: 'being published now', gepubliceerd: 'published', deels: 'only partly published', mislukt: 'publishing failed', gepauzeerd: 'on hold', weg: 'no longer found in BrightBean', onbekend: 'status unknown' };
+const SLECHT = ['afgewezen', 'wijzigingen', 'mislukt', 'weg', 'deels'];
+function datumTekst(v) { const d = new Date(v); return isNaN(d) ? String(v) : d.toLocaleString(); }
 function tekenResultaten() {
   const r = bericht.resultaten || {}, ids = Object.keys(r);
   $('sp-resultaten').innerHTML = !ids.length ? '' : `<h3 style="margin-top:12px;">Result per account</h3>` + ids.map(id => {
     const x = r[id], naam = netNaam(x.netwerk) + ' · ' + (x.naam || id);
-    if (x.ok) return `<div class="sp-resultaat">✓ ${esc(naam)} — ${x.ingetrokken ? 'withdrawn' : 'received by the connection'}</div>`;
-    return `<div class="sp-resultaat fout">✗ ${esc(naam)} — ${esc(x.fout || 'failed')}</div>`;
+    if (!x.ok) return `<div class="sp-resultaat fout">✗ ${esc(naam)} — ${esc(x.fout || 'failed')}</div>`;
+    if (x.ingetrokken) return `<div class="sp-resultaat">✓ ${esc(naam)} — withdrawn</div>`;
+    const slecht = SLECHT.includes(x.toestand);
+    const link = /^https?:\/\//i.test(x.url || '') ? ` · <a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">view online</a>` : '';
+    const live = x.liveFout ? `<div class="sp-hint">${esc(x.liveFout)}</div>` : '';
+    const ctrl = x.gecontroleerd ? `<div class="sp-hint">${esc(fmt('checked %s', datumTekst(x.gecontroleerd)))}</div>` : '';
+    return `<div class="sp-resultaat ${slecht ? 'fout' : ''}">${slecht ? '✗' : '✓'} ${esc(naam)} — ${esc(x.toestand ? (TOESTAND[x.toestand] || x.toestand) : 'received by the connection')}${link}${live}${ctrl}</div>`;
   }).join('');
+}
+
+// ---------- Read status and numbers back from BrightBean (hosted platform only) ----------
+const AN_NAMEN = {views:'Views',likes:'Likes',comments:'Comments',shares:'Shares',impressions:'Impressions',reach:'Reach',clicks:'Clicks',saves:'Saves',followers:'Followers',subscribers:'Subscribers',engagement:'Engagement'};
+function stijlPlatform() { return instelling.provider === 'brightbean' && instelling.stijl === 'platform' && !!instelling.gekoppeld; }
+async function statusVerversen(stil) {
+  if (!bericht.id || bezig) return;
+  bezig = true; tekenActies(); if (!stil) melding('Fetching status…', 'info');
+  const r = await verstuur('social_extern_bijwerken', {}, '&id=' + encodeURIComponent(bericht.id));
+  bezig = false;
+  if (!r.ok) { if (!stil) melding(r.data.error || 'Fetching the status failed.', 'fout'); tekenActies(); return; }
+  neemOver(r.data.post, false); if (!stil) melding('Status updated.', 'ok');
+  zetKop(); tekenResultaten(); zetVergrendeling(); tekenActies(); laadLijst();
+}
+function cijferNaam(k) {
+  if (AN_NAMEN[k]) return AN_NAMEN[k];
+  const t = k.replace(/[._\-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+function cijfersHtml(rijen) {
+  return rijen.map(x => {
+    const c = obj(x.cijfers), ks = Object.keys(c);
+    const tabel = ks.length ? '<table class="sp-cijfers">' + ks.map(k => `<tr><td>${esc(cijferNaam(k))}</td><td style="text-align:right;">${esc(Number(c[k]).toLocaleString())}</td></tr>`).join('') + '</table>' : `<div class="sp-hint">No numbers available yet; they only appear after the post has been online for a while.</div>`;
+    const stand = x.vastgelegd ? `<div class="sp-hint">${esc(fmt('as of %s', datumTekst(x.vastgelegd)))}</div>` : '';
+    return `<div class="sp-resultaat"><strong>${esc(netNaam(x.netwerk))} · ${esc(x.naam)}</strong>${tabel}${stand}</div>`;
+  }).join('');
+}
+async function haalCijfers() {
+  if (!bericht.id || bezig) return;
+  $('sp-cijfers').innerHTML = `<p class="sp-hint">Fetching numbers…</p>`;
+  const r = await api('social_analytics', {}, '&id=' + encodeURIComponent(bericht.id));
+  if (!r.ok) { $('sp-cijfers').innerHTML = `<div class="sp-melding fout">${esc(r.data.error || 'Fetching the numbers failed.')}</div>`; return; }
+  const fouten = (r.data.fouten || []).length ? `<div class="sp-hint">${esc(r.data.fouten.join(' '))}</div>` : '';
+  $('sp-cijfers').innerHTML = `<h3 style="margin-top:12px;">Numbers per account</h3>` + cijfersHtml(r.data.cijfers || []) + fouten;
+}
+async function haalKanaalCijfers() {
+  $('btn-kanalen').disabled = true; $('sp-kanalen-uit').innerHTML = `<p class="sp-hint">Fetching numbers…</p>`;
+  const r = await api('social_analytics_kanalen');
+  $('btn-kanalen').disabled = false;
+  if (!r.ok) { $('sp-kanalen-uit').innerHTML = `<div class="sp-melding fout">${esc(r.data.error || 'Fetching the numbers failed.')}</div>`; return; }
+  const fouten = (r.data.fouten || []).length ? `<div class="sp-hint">${esc(r.data.fouten.join(' '))}</div>` : '';
+  $('sp-kanalen-uit').innerHTML = cijfersHtml(r.data.kanalen || []) + fouten;
 }
 
 // ---------- Actions ----------
@@ -403,6 +463,7 @@ function tekenActies() {
   if (bericht.externProvider) {
     // Post already sits in an external tool
     const naam = bericht.externNaam || bericht.externProvider;
+    if (stijlPlatform() && bericht.externProvider === 'brightbean') k.push(kn('Fetch status from BrightBean', 'statusVerversen(false)'), kn('Fetch numbers', 'haalCijfers()'));
     if (mislukt && ['doorgezet', 'ingepland'].includes(st)) { k.push(kn('Try again (failed accounts)', "doorzetten(bericht.status === 'ingepland')", 'primary')); hint = 'It did not work for some accounts. See the message per account above and try again; accounts that already succeeded will not be posted again.'; }
     if (['doorgezet', 'ingepland'].includes(st)) { k.push(kn(fmt('Withdraw from %s', naam), 'annuleren()')); if (!hint) hint = fmt('This post is in %s and can no longer be changed here. You can still withdraw it.', naam); }
   } else if (!extern) {
@@ -414,10 +475,11 @@ function tekenActies() {
     // With a connection: push as a draft or schedule
     const naam = instelling.providerNaam;
     if (!instelling.gekoppeld) hint = fmt('%s is not connected yet. Ask IT to set the API key via “⚙ Connection”.', naam);
-    else { k.push(kn(fmt('Push to %s as a draft', naam), 'doorzetten(false)'), kn(fmt('Schedule in %s on the date', naam), 'doorzetten(true)', 'primary')); hint = fmt('As a draft, %s keeps the post without publishing it. When scheduled, %s publishes it on the date and time. After that you can no longer change it here.', naam, naam); }
+    else { k.push(kn(fmt('Push to %s as a draft', naam), 'doorzetten(false)'), kn(fmt('Schedule in %s on the date', naam), 'doorzetten(true)', 'primary')); hint = fmt('As a draft, %s keeps the post without publishing it. When scheduled, %s publishes it on the date and time (or first puts it in the Review list if the key may not publish directly). After that you can no longer change it here.', naam, naam); }
   }
   if (bericht.id && (!vergrendeld || ['geplaatst', 'ingetrokken'].includes(st))) k.push(kn('Delete', 'verwijderen()'));
   $('sp-acties').innerHTML = k.join('');
+  $('sp-kanalen').style.display = stijlPlatform() ? '' : 'none';
   $('sp-actiehint').textContent = hint;
 }
 

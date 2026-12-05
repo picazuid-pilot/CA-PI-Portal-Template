@@ -210,13 +210,14 @@ const ROLES = [
 // ---- Social planner (Campagnes → Online → Social plannen) ------------------
 // Welke tool de posts plaatst: 'handmatig' (standaard; geen koppeling, je
 // plaatst zelf en de planner houdt het plan en de agenda bij), 'brightbean'
-// (BrightBean Studio) of 'postiz'. IT kiest dit ook in de planner
+// (BrightBean) of 'postiz'. IT kiest dit ook in de planner
 // ("Koppeling"); een keuze daar gaat voor op deze regel.
 // define('SOCIAL_PROVIDER', 'handmatig');
 // Adres en API-sleutel van de tool vul je bij voorkeur in de planner in (de
 // sleutel wordt alleen op de server bewaard en is nooit meer zichtbaar);
 // wil je ze liever hier vastleggen:
-// BrightBean Studio: laat het adres leeg voor de gratis gehoste versie (https://studio.brightbean.xyz).
+// BrightBean: laat het adres leeg voor het gehoste BrightBean (https://api-platform.brightbean.xyz); alleen bij een eigen
+// BrightBean Studio-server vul je het adres daarvan in. De API-sleutel van het gehoste BrightBean begint met bb_live_.
 // define('BRIGHTBEAN_URL', 'https://brightbean.jouw-domein.nl');   // zonder /api/v1
 // define('BRIGHTBEAN_API_KEY', '...');
 // define('POSTIZ_URL', 'https://api.postiz.com/public/v1');        // eindigt op /public/v1

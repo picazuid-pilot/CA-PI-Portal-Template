@@ -14,7 +14,8 @@ function social_eis_instellen() { if (!social_mag_instellen()) respond(['error' 
 function social_instellingen_lees() {
     $p = social_provider_actief();
     return ['provider' => $p, 'providerNaam' => social_provider_naam($p), 'extern' => social_extern($p), 'gekoppeld' => social_gekoppeld($p),
-        'tijdzone' => social_tz(), 'maxUpload' => social_max_upload(), 'maxMedia' => SOCIAL_MAX_MEDIA, 'netwerken' => SOCIAL_NETWERKEN];
+        'tijdzone' => social_tz(), 'maxUpload' => social_max_upload(), 'maxMedia' => SOCIAL_MAX_MEDIA, 'netwerken' => SOCIAL_NETWERKEN,
+        'stijl' => $p === 'brightbean' ? bb_dialect() : ''];
 }
 /** Een post die bij een externe tool staat (of al geplaatst/ingetrokken is) kan hier niet meer worden gewijzigd. */
 function social_vergrendeld($p) {
@@ -117,7 +118,12 @@ switch ($action) {
         [$d, $t, $fout] = social_tijd_schoon($in['uitvoerDatum'] ?? ($p['uitvoerDatum'] ?? ''), $in['uitvoerTijd'] ?? ($p['uitvoerTijd'] ?? ''));
         if ($fout) respond(['error' => $fout], 400);
         $p['uitvoerDatum'] = $d; $p['uitvoerTijd'] = $t;
-        if (empty($p['externProvider'])) $p['resultaten'] = [];   // Oude foutmeldingen van een mislukte poging horen niet meer bij de aangepaste post.
+        if (empty($p['externProvider'])) {   // Oude foutmeldingen van een mislukte poging horen niet meer bij de aangepaste post.
+            if (social_provider_actief() === 'brightbean' && social_sleutel('brightbean') !== '') {
+                foreach ($oud['resultaten'] ?? [] as $r) if (empty($r['ok']) && !empty($r['concept'])) bb_post_verwijderen($r['concept']);
+            }
+            $p['resultaten'] = [];
+        }
         $p['updatedAt'] = time() * 1000;
         write_json(social_pad($p['id']), $p);
         social_media_koppelen($p, $oud);
@@ -130,6 +136,9 @@ switch ($action) {
         $p = social_lees($_GET['id'] ?? '');
         if (!$p) respond(['error' => 'Niet gevonden.'], 404);
         if (social_vergrendeld($p) && !in_array($p['status'], ['geplaatst', 'ingetrokken'], true)) respond(['error' => sprintf('Deze post staat nog bij %s. Trek hem eerst in.', social_extern_naam($p))], 409);
+        if (social_provider_actief() === 'brightbean' && social_sleutel('brightbean') !== '') {
+            foreach ($p['resultaten'] ?? [] as $r) if (empty($r['ok']) && !empty($r['concept'])) bb_post_verwijderen($r['concept']);
+        }
         foreach ($p['media'] ?? [] as $m) social_media_verwijder($m['id']);
         @unlink(social_pad($p['id']));
         @unlink(social_pad($p['id']) . '.lock');
@@ -301,6 +310,7 @@ switch ($action) {
         social_limiet('push', 30);
         $fouten = [];
         foreach ($post['resultaten'] as $id => $r) {
+            if (empty($r['ok']) && !empty($r['concept']) && $p === 'brightbean' && bb_post_verwijderen($r['concept']) === null) { unset($post['resultaten'][$id]['concept'], $post['resultaten'][$id]['hash']); continue; }
             if (empty($r['ok']) || !empty($r['ingetrokken'])) continue;
             $f = $p === 'brightbean' ? bb_post_intrekken($r['externId']) : pz_post_intrekken($r['externId']);
             if ($f) $fouten[] = ($r['naam'] ?? $id) . ': ' . $f; else $post['resultaten'][$id]['ingetrokken'] = true;
@@ -310,6 +320,65 @@ switch ($action) {
         write_json(social_pad($post['id']), $post);
         if ($fouten) respond(['error' => implode(' ', $fouten), 'post' => social_post_uit($post)], 502);
         respond(['post' => social_post_uit($post)]);
+        break;
+    }
+
+    // Status en cijfers uit BrightBean terughalen (alleen het gehoste platform)
+    case 'social_extern_bijwerken': {
+        social_eis_bouwen();
+        $slot = social_slot($_GET['id'] ?? '');
+        $post = social_lees($_GET['id'] ?? '');
+        if (!$post) respond(['error' => 'Niet gevonden.'], 404);
+        if (($post['externProvider'] ?? '') !== 'brightbean' || bb_dialect() !== 'platform') respond(['error' => 'Status ophalen kan alleen bij posts die naar het gehoste BrightBean zijn doorgezet.'], 409);
+        if (social_sleutel('brightbean') === '') respond(['error' => sprintf('%s is nog niet gekoppeld; vraag IT om de API-sleutel in te stellen.', social_provider_naam('brightbean'))], 400);
+        social_limiet('status', 60);
+        @set_time_limit(120);
+        [$post, $fout] = social_extern_bijwerken($post);
+        if ($fout) respond(['error' => $fout], 502);
+        write_json(social_pad($post['id']), $post);
+        respond(['post' => social_post_uit($post)]);
+        break;
+    }
+
+    case 'social_analytics': {
+        social_eis_bouwen();
+        $post = social_lees($_GET['id'] ?? '');
+        if (!$post) respond(['error' => 'Niet gevonden.'], 404);
+        if (($post['externProvider'] ?? '') !== 'brightbean' || bb_dialect() !== 'platform') respond(['error' => 'Cijfers ophalen kan alleen met het gehoste BrightBean (sleutel bb_live_…).'], 409);
+        if (social_sleutel('brightbean') === '') respond(['error' => sprintf('%s is nog niet gekoppeld; vraag IT om de API-sleutel in te stellen.', social_provider_naam('brightbean'))], 400);
+        social_limiet('cijfers', 40);
+        @set_time_limit(120);
+        $uit = []; $fouten = [];
+        foreach ($post['resultaten'] ?? [] as $id => $r) {
+            if (empty($r['ok']) || !empty($r['ingetrokken']) || empty($r['externId'])) continue;
+            $naam = ($r['naam'] ?? $id);
+            [$rijen, $f] = bb_analytics_post($r['externId']);
+            if ($f) { $fouten[] = $naam . ': ' . $f; if (!$uit) break; continue; }
+            $c = []; $v = '';
+            foreach ($rijen as $x) { $c += $x['cijfers']; if ($x['vastgelegd'] > $v) $v = $x['vastgelegd']; }
+            $uit[] = ['id' => $id, 'netwerk' => $r['netwerk'] ?? '', 'naam' => $naam, 'cijfers' => (object)$c, 'vastgelegd' => $v];
+        }
+        if (!$uit && $fouten) respond(['error' => implode(' ', $fouten)], 502);
+        respond(['cijfers' => $uit, 'fouten' => $fouten]);
+        break;
+    }
+
+    case 'social_analytics_kanalen': {
+        social_eis_bouwen();
+        if (social_provider_actief() !== 'brightbean' || bb_dialect() !== 'platform') respond(['error' => 'Cijfers ophalen kan alleen met het gehoste BrightBean (sleutel bb_live_…).'], 409);
+        if (social_sleutel('brightbean') === '') respond(['error' => sprintf('%s is nog niet gekoppeld; vraag IT om de API-sleutel in te stellen.', social_provider_naam('brightbean'))], 400);
+        social_limiet('cijfers', 40);
+        @set_time_limit(120);
+        [$lijst, $st, $f] = bb_accounts();
+        if ($f) respond(['error' => $f], $st >= 400 ? 502 : 503);
+        $uit = []; $fouten = [];
+        foreach ($lijst as $a) {
+            [$d, $f2] = bb_analytics_kanaal($a['id']);
+            if ($f2) { $fouten[] = $a['naam'] . ': ' . $f2; if (!$uit) break; continue; }
+            $uit[] = ['id' => $a['id'], 'netwerk' => $a['netwerk'], 'naam' => $a['naam'], 'cijfers' => (object)$d['cijfers'], 'vastgelegd' => $d['vastgelegd']];
+        }
+        if (!$uit && $fouten) respond(['error' => $fouten[0]], 502);
+        respond(['kanalen' => $uit, 'fouten' => $fouten]);
         break;
     }
 

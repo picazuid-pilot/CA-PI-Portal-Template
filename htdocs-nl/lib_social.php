@@ -2,7 +2,7 @@
 /**
  * Social planner: berichten met foto's en video voor meerdere netwerken tegelijk voorbereiden, in de agenda zetten en
  *
- * optioneel doorzetten naar BrightBean Studio of Postiz (die plaatsen dan op de netwerken). Zonder koppeling ("handmatig")
+ * optioneel doorzetten naar BrightBean of Postiz (die plaatsen dan op de netwerken). Zonder koppeling ("handmatig")
  * onthoudt de planner wat er wanneer geplaatst moet worden en zet het in de Gezamenlijke agenda.
  */
 
@@ -136,7 +136,7 @@ function social_tijd_schoon($datum, $tijd) {
 function social_providers() {
     return [
         'handmatig'  => ['naam' => 'Handmatig (geen koppeling)', 'sleutelLabel' => '', 'sleutelHint' => 'Zonder koppeling bouw je de post hier, zet je hem in de agenda en plaats je hem zelf op de netwerken. De planner onthoudt wat er wanneer moet gebeuren.', 'geenSleutel' => true, 'urlLabel' => '', 'urlStandaard' => '', 'patroon' => ''],
-        'brightbean' => ['naam' => 'BrightBean Studio', 'sleutelLabel' => 'BrightBean API-sleutel', 'sleutelHint' => 'Gebruik je de gratis gehoste versie, laat het webadres dan leeg (er wordt https://studio.brightbean.xyz gebruikt); heb je een eigen server, vul dan het adres daarvan in. Koppel je netwerken eerst in BrightBean Studio zelf. Maak daarna in BrightBean Studio onder “Organization Settings → API Keys → Issue new key” een sleutel met de rechten om posts te maken, direct te publiceren en media te uploaden, en kies de accounts waarop hij mag plaatsen. De sleutel wordt maar één keer getoond; plak hem hier. Het plaatsen op de netwerken doet BrightBean zelf.', 'geenSleutel' => false, 'urlLabel' => 'Webadres van BrightBean Studio (zonder /api/v1; leeg = gratis gehoste versie)', 'urlStandaard' => 'https://studio.brightbean.xyz', 'patroon' => '/^[A-Za-z0-9_\-\.]{16,300}$/'],
+        'brightbean' => ['naam' => 'BrightBean', 'sleutelLabel' => 'BrightBean API-sleutel', 'sleutelHint' => 'Koppel je netwerken eerst in BrightBean zelf. Maak daarna in BrightBean onder Settings → Workspace → API & MCP een sleutel (begint met bb_live_). Zet “Create drafts and send for approval” aan en voor foto’s en video “Upload media”; voor cijfers ook “Read analytics”. Met “Publish and schedule without approval” aan plaatst BrightBean ingeplande posts zonder goedkeuring; staat dat uit, dan komen ze in de Review-lijst van BrightBean te wachten. De sleutel wordt maar één keer getoond; plak hem hier en nergens anders. Laat het webadres leeg voor het gehoste BrightBean; heb je een eigen BrightBean Studio-server, vul dan het adres daarvan in. Het plaatsen op de netwerken doet BrightBean zelf.', 'geenSleutel' => false, 'urlLabel' => 'Webadres van BrightBean (zonder /api/v1; leeg = https://api-platform.brightbean.xyz)', 'urlStandaard' => 'https://api-platform.brightbean.xyz', 'patroon' => '/^[A-Za-z0-9_\-\.]{16,300}$/'],
         'postiz'     => ['naam' => 'Postiz', 'sleutelLabel' => 'Postiz API-sleutel', 'sleutelHint' => 'Haal de API-sleutel uit de instellingen van Postiz (onder Public API). Bij Postiz Cloud is het adres https://api.postiz.com/public/v1; bij zelf hosten eindigt het adres op /public/v1 (meestal jouw-server/api/public/v1). Postiz plaatst zelf op de netwerken. Volgens de documentatie van Postiz staat de API 30 aanvragen per uur toe; het portaal gebruikt er per post een paar.', 'geenSleutel' => false, 'urlLabel' => 'Postiz API-adres (eindigt op /public/v1)', 'urlStandaard' => 'https://api.postiz.com/public/v1', 'patroon' => '/^[A-Za-z0-9_\-\.]{16,300}$/'],
     ];
 }
@@ -229,41 +229,67 @@ function social_id_uit($j) {
     return null;
 }
 
-// ---- BrightBean Studio ----------------------------------------------------------------
+// ---- BrightBean -----------------------------------------------------------------------
 
 function bb_basis() { return preg_replace('#/api/v1/?$#', '', rtrim(social_url('brightbean'), '/')) . '/api/v1'; }
-/** Aanroep naar BrightBean Studio. Bij 404 of een omleiding proberen we hetzelfde adres met/zonder slash aan het eind,
- * omdat dat per installatie verschilt. Omleidingen worden nooit gevolgd. */
+/** BrightBean heeft twee aanroepstijlen: het gehoste "platform" (sleutel bb_live_…, api-platform.brightbean.xyz) en de zelf gehoste "studio".
+ * Er wordt nooit van de ene naar de andere teruggevallen: de keuze volgt de instelling van IT, anders de sleutel, anders het webadres. */
+function bb_dialect() {
+    $keuze = (string)(social_instellingen_ruw()['bbDialect'] ?? 'auto');
+    if ($keuze === 'studio' || $keuze === 'platform') return $keuze;
+    $k = social_sleutel('brightbean');
+    if (strpos($k, 'bb_live_') === 0) return 'platform';
+    if (strpos($k, 'bb_studio_') === 0) return 'studio';
+    return strpos((string)parse_url(social_url('brightbean'), PHP_URL_HOST), 'api-platform.') === 0 ? 'platform' : 'studio';
+}
+/** Aanroep naar BrightBean. Bij het gehoste platform gebruiken we de paden precies zoals beschreven; bij een zelf gehoste Studio proberen we bij 404 of een omleiding
+ * hetzelfde adres met/zonder slash aan het eind (dat verschilt per installatie). Omleidingen worden nooit gevolgd. */
 function bb_aanroep($methode, $pad, $params = null, $idem = null, $opties = []) {
     $k = social_sleutel('brightbean');
-    if ($k === '') return [0, null, sprintf('%s is nog niet gekoppeld (API-sleutel ontbreekt).', 'BrightBean Studio')];
+    if ($k === '') return [0, null, sprintf('%s is nog niet gekoppeld (API-sleutel ontbreekt).', 'BrightBean')];
     if (social_url('brightbean') === '') return [0, null, 'Het webadres van de koppeling is nog niet ingesteld (vraag IT).'];
     if (!social_url_geldig(social_url('brightbean')) || !social_host_veilig(social_url('brightbean'))) return [0, null, 'Het webadres van de koppeling is ongeldig. Gebruik een https-adres naar een openbare server, zonder inloggegevens in het adres.'];
     $h = ['Authorization: Bearer ' . $k];
     if ($idem) $h[] = 'Idempotency-Key: ' . $idem;
-    $res = mail_http('BrightBean Studio', $methode, bb_basis() . $pad, $h, null, $params, $opties);
-    if (in_array($res[0], [301, 302, 307, 308, 404], true)) {
-        $alt = substr($pad, -1) === '/' ? rtrim($pad, '/') : $pad . '/';
-        $res2 = mail_http('BrightBean Studio', $methode, bb_basis() . $alt, $h, null, $params, $opties);
-        if (!in_array($res2[0], [301, 302, 307, 308, 404], true)) return $res2;
+    $res = mail_http('BrightBean', $methode, bb_basis() . $pad, $h, null, $params, $opties);
+    if (bb_dialect() === 'studio') {
+        if (in_array($res[0], [301, 302, 307, 308, 404], true)) {
+            $alt = substr($pad, -1) === '/' ? rtrim($pad, '/') : $pad . '/';
+            $res2 = mail_http('BrightBean', $methode, bb_basis() . $alt, $h, null, $params, $opties);
+            if (!in_array($res2[0], [301, 302, 307, 308, 404], true)) return $res2;
+        }
+        return $res;
+    }
+    if ($res[0] === 403 && is_array($res[1]) && is_string($res[1]['detail'] ?? null) && trim($res[1]['detail']) !== '') {
+        $res[2] = sprintf('BrightBean weigert dit: %s (controleer de rechten van de API-sleutel, zoals “Read analytics” voor cijfers, en welke kanalen erbij horen).', mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $res[1]['detail'])), 0, 250));
     }
     return $res;
+}
+/** Pakt een antwoord uit dat soms in "data" of "post" zit. */
+function bb_uitpakken($j, $sleutel) {
+    if (!is_array($j)) return [];
+    if (isset($j[$sleutel])) return $j;
+    foreach (['data', 'post'] as $w) if (isset($j[$w]) && is_array($j[$w]) && isset($j[$w][$sleutel])) return $j[$w];
+    return $j;
 }
 function bb_accounts() {
     [$st, $j, $f] = bb_aanroep('GET', '/accounts/');
     if ($f) return [[], $st, $f];
+    $platform = bb_dialect() === 'platform';
     $uit = [];
-    foreach (social_lijst_uit($j, ['accounts', 'results', 'data', 'items']) as $a) {
+    foreach (social_lijst_uit($j, ['data', 'accounts', 'results', 'items']) as $a) {
         if (!is_array($a)) continue;
         $id = $a['id'] ?? ($a['account_id'] ?? null);
         if ($id === null || $id === '') continue;
+        if ($platform && (($a['status'] ?? '') === 'disconnected' || !empty($a['needsReconnect']))) continue;   // Losgekoppelde kanalen kunnen niet plaatsen; die tonen we niet.
         $pl = (string)($a['platform'] ?? ($a['provider'] ?? ($a['type'] ?? '')));
-        $naam = $a['name'] ?? ($a['display_name'] ?? ($a['username'] ?? ($a['handle'] ?? $pl)));
+        $naam = $a['name'] ?? ($a['display_name'] ?? ($a['handle'] ?? ($a['username'] ?? $pl)));
         $uit[] = ['id' => (string)$id, 'netwerk' => social_netwerk_normaliseer($pl), 'naam' => mb_substr((string)$naam, 0, 80)];
     }
     return [$uit, 200, null];
 }
-function bb_media_upload($rec) {
+function bb_media_upload($rec) { return bb_dialect() === 'platform' ? bb_media_platform($rec) : bb_media_studio($rec); }
+function bb_media_studio($rec) {
     $bestand = social_media_bestand($rec);
     if (!is_file($bestand)) return [null, 'Het mediabestand ontbreekt op de server.'];
     $laatste = null;
@@ -276,55 +302,200 @@ function bb_media_upload($rec) {
     }
     return [null, $laatste];
 }
-/** BrightBean heeft twee beschreven aanroepstijlen (zelf gehost "studio" en gehost "platform"). In automatische stand
- * proberen we de meest waarschijnlijke eerst, vallen bij een afwijzing (400/422) terug op de andere en onthouden wat werkte. */
-function bb_dialecten() {
-    $i = social_instellingen_ruw();
-    $keuze = (string)($i['bbDialect'] ?? 'auto');
-    if ($keuze === 'studio') return ['studio'];
-    if ($keuze === 'platform') return ['platform'];
-    $geleerd = $i['bbDialectGebruikt'] ?? null;
-    if ($geleerd === 'platform') return ['platform', 'studio'];
-    if ($geleerd === 'studio') return ['studio', 'platform'];
-    $host = (string)parse_url(social_url('brightbean'), PHP_URL_HOST);
-    return strpos($host, 'api-platform.') === 0 ? ['platform', 'studio'] : ['studio', 'platform'];
-}
-function bb_lichaam($dialect, $acc, $tekst, $titel, $mediaIds, $dt) {
-    if ($dialect === 'platform') {
-        $b = ['accounts' => [$acc], 'caption' => $tekst];
-        if ($dt) $b['delivery'] = ['mode' => 'at', 'at' => social_utc($dt)];
-    } else {
-        $b = ['social_account_id' => $acc, 'caption' => $tekst];
-        if ($dt) { $b['action'] = 'schedule'; $b['scheduled_at'] = social_utc($dt); }
+/** Gehoste platform: uploaden in delen naar tijdelijke opslagadressen (init, delen PUT-en, afronden). */
+function bb_media_platform($rec) {
+    $bestand = social_media_bestand($rec);
+    $grootte = is_file($bestand) ? (int)filesize($bestand) : 0;
+    if ($grootte <= 0) return [null, 'Het mediabestand ontbreekt op de server.'];
+    $type = $rec['type'] === 'video' ? 'video' : (($rec['mime'] ?? '') === 'image/gif' ? 'gif' : 'image');
+    $sleutel = 'ca-media-' . $rec['id'];
+    [$st, $j, $f] = bb_aanroep('POST', '/media/uploads', ['mediaType' => $type, 'sizeBytes' => $grootte, 'idempotencyKey' => $sleutel], $sleutel);
+    if ($f) return [null, $f];
+    $j = bb_uitpakken($j, 'mediaAssetId');
+    $mid = (string)($j['mediaAssetId'] ?? '');
+    $deel = (int)($j['partSize'] ?? 0); $aantal = (int)($j['partCount'] ?? 0);
+    if ($mid === '' || $deel <= 0 || $aantal <= 0 || $aantal > 500 || $aantal !== (int)ceil($grootte / $deel)) return [null, 'De koppeling gaf na het uploaden geen bruikbaar antwoord.'];
+    $urls = [];
+    $leesUrls = function ($antwoord) use (&$urls) {
+        foreach ((array)($antwoord['urls'] ?? []) as $u) if (is_array($u) && isset($u['partNumber'], $u['url']) && is_string($u['url'])) $urls[(int)$u['partNumber']] = $u['url'];
+    };
+    $leesUrls($j);
+    $delen = [];
+    for ($n = 1; $n <= $aantal; $n++) {
+        $van = ($n - 1) * $deel; $len = min($deel, $grootte - $van);
+        $klaar = false; $fout = null;
+        for ($poging = 0; $poging < 2 && !$klaar; $poging++) {
+            if (empty($urls[$n]) || $poging > 0) {   // nieuwe adressen: verlopen of nog niet gegeven
+                [$s2, $j2, $f2] = bb_aanroep('POST', '/media/uploads/' . rawurlencode($mid) . '/parts', ['fromPart' => $n, 'count' => min(16, $aantal - $n + 1)]);
+                if ($f2) return [null, $f2];
+                $leesUrls(bb_uitpakken($j2, 'urls'));
+                if (empty($urls[$n])) return [null, 'De koppeling gaf na het uploaden geen bruikbaar antwoord.'];
+            }
+            [$s3, $etag, $f3] = bb_put_deel($urls[$n], $bestand, $van, $len);
+            if ($f3) $fout = $f3; elseif ($etag === '') $fout = 'De opslag van BrightBean gaf geen ontvangstbewijs (ETag) terug.';
+            else { $delen[] = ['partNumber' => $n, 'etag' => $etag]; $klaar = true; }
+        }
+        if (!$klaar) return [null, $fout];
     }
+    for ($t = 0; $t < 2; $t++) {   // 503 = tijdelijke opslagstoring: dezelfde aanroep mag opnieuw
+        [$s4, $j4, $f4] = bb_aanroep('POST', '/media/uploads/' . rawurlencode($mid) . '/complete', ['parts' => $delen], null, ['timeout' => 120]);
+        if (!$f4 || $s4 !== 503) break;
+    }
+    if ($f4) return [null, $f4];
+    return [social_id_uit($j4) ?? $mid, null];
+}
+/** Stuurt één deel van een groot bestand naar de (tijdelijke) opslagadressen van BrightBean. Het bestand wordt in stukken gelezen, nooit helemaal in het geheugen. @return array [httpStatus, etag, foutTekst|null] */
+function bb_put_deel($url, $bestand, $van, $len) {
+    $basis = preg_replace('/[?#].*$/', '', $url);   // Een ondertekend opslagadres heeft altijd een vraagteken met een handtekening; die controleren we niet mee.
+    if (!social_url_geldig($basis) || !social_host_veilig($basis)) return [0, '', 'BrightBean gaf een opslagadres terug dat niet veilig is om te gebruiken; het bestand is niet verstuurd.'];
+    $fp = @fopen($bestand, 'rb');
+    if (!$fp) return [0, '', 'Het mediabestand ontbreekt op de server.'];
+    fseek($fp, $van);
+    $rest = $len; $kop = [];
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_CUSTOMREQUEST => 'PUT', CURLOPT_UPLOAD => true, CURLOPT_INFILESIZE => $len,
+        CURLOPT_READFUNCTION => function ($c, $h, $max) use ($fp, &$rest) {
+            if ($rest <= 0) return '';
+            $d = fread($fp, (int)min($max, $rest, 1048576));
+            if ($d === false || $d === '') { $rest = 0; return ''; }
+            $rest -= strlen($d);
+            return $d;
+        },
+        CURLOPT_HEADERFUNCTION => function ($c, $regel) use (&$kop) { $d = explode(':', $regel, 2); if (count($d) === 2) $kop[strtolower(trim($d[0]))] = trim($d[1]); return strlen($regel); },
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 900, CURLOPT_CONNECTTIMEOUT => 15, CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_USERAGENT => 'PI-Werkportaal/1.0', CURLOPT_HTTPHEADER => ['Expect:'],
+    ]);
+    $body = curl_exec($ch);
+    $st = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    $cerr = curl_error($ch);
+    curl_close($ch); fclose($fp);
+    if ($body === false) return [0, '', 'Geen verbinding met de opslag van BrightBean' . ($cerr ? ' (' . $cerr . ')' : '') . '.'];
+    if ($st < 200 || $st >= 300) return [$st, '', sprintf('De opslag van BrightBean weigerde een deel van het bestand (HTTP %d).', $st)];
+    return [$st, (string)($kop['etag'] ?? ''), null];
+}
+/**
+ * Maakt de post voor één account. Gehost platform: eerst een concept (zonder "delivery"), daarna - bij inplannen - versturen met
+ * een uitvoertijd. Zo blijft een geweigerde planning een bekend concept dat we opnieuw kunnen gebruiken.
+ * @return array resultaat voor dit account (ok, externId, toestand | fout, concept, hash, poging)
+ */
+function bb_post_maken($postId, $acc, $tekst, $titel, $netwerk, $mediaIds, $dt, $vorig = []) {
+    if (bb_dialect() !== 'platform') {
+        [$id, $f] = bb_post_studio($postId, $acc, $tekst, $titel, $mediaIds, $dt);
+        return $f ? ['ok' => false, 'fout' => $f] : ['ok' => true, 'externId' => (string)$id];
+    }
+    $body = ['accounts' => [$acc], 'caption' => $tekst];
+    if ($titel !== '' && in_array($netwerk, ['youtube', 'pinterest'], true)) $body['title'] = $titel;
+    if ($mediaIds) $body['mediaAssetIds'] = array_values($mediaIds);
+    $hash = sha1(json_encode($body));
+    $poging = (int)($vorig['poging'] ?? 0);
+    $did = (string)($vorig['concept'] ?? '');
+    if ($did !== '' && ($vorig['hash'] ?? '') !== $hash) { bb_post_verwijderen($did); $did = ''; $poging++; }   // Een eerder concept met andere inhoud (de post is daarna aangepast) wordt verwijderd en opnieuw aangemaakt; een gelijk concept wordt hergebruikt.
+    if ($did === '') {
+        $sleutel = 'ca-' . substr(sha1($postId . '|' . $acc . '|' . $poging . '|' . $hash), 0, 40);
+        [$st, $j, $f] = bb_aanroep('POST', '/posts/', $body + ['idempotencyKey' => $sleutel], $sleutel);
+        if ($f) return ['ok' => false, 'fout' => $f, 'poging' => $poging];
+        $did = social_id_uit($j);
+        if ($did === null) return ['ok' => false, 'fout' => 'De koppeling gaf geen post-ID terug; controleer in de tool of de post is aangemaakt.', 'poging' => $poging];
+    }
+    if (!$dt) return ['ok' => true, 'externId' => $did, 'toestand' => 'concept'];
+    $delivery = ['mode' => 'at', 'at' => social_utc($dt)];
+    $sleutel2 = 'ca-s-' . substr(sha1($did . '|' . $delivery['at']), 0, 40);
+    [$st, $j, $f] = bb_aanroep('POST', '/posts/' . rawurlencode($did) . '/submit', ['delivery' => $delivery, 'idempotencyKey' => $sleutel2], $sleutel2);
+    if ($f) return ['ok' => false, 'fout' => $f, 'concept' => $did, 'hash' => $hash, 'poging' => $poging];
+    $routed = (string)(bb_uitpakken($j, 'routed')['routed'] ?? '');
+    return ['ok' => true, 'externId' => $did, 'toestand' => $routed === 'pending_approval' ? 'wacht' : 'ingepland'];
+}
+function bb_post_studio($postId, $acc, $tekst, $titel, $mediaIds, $dt) {
+    $b = ['social_account_id' => $acc, 'caption' => $tekst];
+    if ($dt) { $b['action'] = 'schedule'; $b['scheduled_at'] = social_utc($dt); }
     if ($titel !== '') $b['title'] = $titel;
     if ($mediaIds) $b['media_asset_ids'] = array_values($mediaIds);
-    return $b;
+    $idem = 'ca-' . substr(sha1($postId . '|' . $acc . '|' . ($dt ? $dt->getTimestamp() : 'concept') . '|' . md5($tekst)), 0, 40);
+    [$st, $j, $f] = bb_aanroep('POST', '/posts/', $b, $idem);
+    if ($f) return [null, $f];
+    $id = social_id_uit($j);
+    return $id === null ? [null, 'De koppeling gaf geen post-ID terug; controleer in de tool of de post is aangemaakt.'] : [$id, null];
 }
-function bb_post_maken($postId, $acc, $tekst, $titel, $mediaIds, $dt) {
-    $fouten = []; $geprobeerd = 0;
-    foreach (bb_dialecten() as $dialect) {
-        if ($dialect === 'platform' && !$dt) continue;   // De platform-aanroepstijl kent (voor zover bekend) geen concept; zonder "delivery" zou de tool de post mogelijk meteen plaatsen. Daarom sturen we in die stijl nooit een concept.
-        $geprobeerd++;
-        $body = bb_lichaam($dialect, $acc, $tekst, $titel, $mediaIds, $dt);
-        $idem = 'ca-' . substr(sha1($postId . '|' . $acc . '|' . $dialect . '|' . ($dt ? $dt->getTimestamp() : 'concept') . '|' . md5($tekst)), 0, 40);
-        [$st, $j, $f] = bb_aanroep('POST', '/posts/', $body, $idem);
-        if (!$f) {
-            $id = social_id_uit($j);
-            if ($id === null) return [null, 'De koppeling gaf geen post-ID terug; controleer in de tool of de post is aangemaakt.'];
-            $i = social_instellingen_ruw();
-            if (($i['bbDialectGebruikt'] ?? '') !== $dialect) { $i['bbDialectGebruikt'] = $dialect; write_json(social_instellingen_pad(), $i); }
-            return [$id, null];
-        }
-        $fouten[] = $f;
-        if (!in_array($st, [400, 422], true)) break;
-    }
-    if (!$geprobeerd) return [null, 'Deze BrightBean-koppeling (API-platform) kent geen concepten; plan de post in met een uitvoerdatum, of kies in de koppeling de aanroepstijl Studio.'];
-    return [null, count($fouten) > 1 ? $fouten[0] . ' (' . 'ook geprobeerd:' . ' ' . $fouten[1] . ')' : $fouten[0]];
+/** Leest de stand van een post bij BrightBean. Geeft ook de ruwe status terug, zodat intrekken de juiste route kan kiezen. @return array fout|null, status, toestand, url, liveFout */
+function bb_post_status($id) {
+    [$st, $j, $f] = bb_aanroep('GET', '/posts/' . rawurlencode($id));
+    if ($f) return $st === 404 ? ['fout' => null, 'status' => '', 'toestand' => 'weg', 'url' => '', 'liveFout' => null] : ['fout' => $f];
+    $p = bb_uitpakken($j, 'status');
+    $kanaal = null;
+    foreach ((array)($p['channels'] ?? []) as $c) if (is_array($c)) { $kanaal = $c; break; }
+    $status = (string)($p['status'] ?? ($kanaal['status'] ?? ''));
+    $map = ['draft' => 'concept', 'pending_approval' => 'wacht', 'approved' => 'goedgekeurd', 'changes_requested' => 'wijzigingen', 'rejected' => 'afgewezen',
+        'queued' => 'ingepland', 'scheduled' => 'ingepland', 'publishing' => 'bezig', 'published' => 'gepubliceerd', 'partially_published' => 'deels', 'failed' => 'mislukt', 'on_hold' => 'gepauzeerd'];
+    $url = is_string($kanaal['url'] ?? null) ? trim($kanaal['url']) : '';
+    if (!preg_match('#^https?://[^\s]{1,480}$#i', $url)) $url = '';
+    $fout = $kanaal['error'] ?? ($p['error'] ?? null);
+    $fout = is_string($fout) && trim($fout) !== '' ? mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $fout)), 0, 300) : null;
+    return ['fout' => null, 'status' => $status, 'toestand' => $map[$status] ?? 'onbekend', 'url' => $url, 'liveFout' => $fout];
 }
+function bb_post_verwijderen($id) {
+    [$st, $j, $f] = bb_aanroep('DELETE', '/posts/' . rawurlencode($id));
+    return $f && $st !== 404 ? $f : null;
+}
+/** @return string|null foutTekst */
 function bb_post_intrekken($id) {
-    [$st, $j, $f] = bb_aanroep('POST', '/posts/' . rawurlencode($id) . '/cancel/', [], 'ca-cancel-' . $id);
-    return $f;
+    if (bb_dialect() !== 'platform') {
+        [$st, $j, $f] = bb_aanroep('POST', '/posts/' . rawurlencode($id) . '/cancel/', [], 'ca-cancel-' . $id);
+        return $f;
+    }
+    $s = bb_post_status($id);
+    if ($s['fout'] !== null) return $s['fout'];
+    if ($s['toestand'] === 'weg') return null;
+    $stap = null;
+    if (in_array($s['status'], ['pending_approval', 'approved', 'changes_requested'], true)) $stap = 'withdraw';
+    elseif (in_array($s['status'], ['queued', 'scheduled', 'on_hold'], true)) $stap = 'cancel';
+    elseif (!in_array($s['status'], ['draft', 'rejected', 'failed'], true)) {
+        if (in_array($s['status'], ['published', 'partially_published'], true)) return 'Deze post is bij BrightBean al gepubliceerd; verwijder hem op het netwerk zelf.';
+        return $s['status'] === 'publishing' ? 'BrightBean is deze post op dit moment aan het plaatsen; probeer het over een paar minuten opnieuw.' : sprintf('Een post met de status “%s” kan hier niet worden ingetrokken; doe dat in BrightBean zelf.', $s['status'] ?: '?');
+    }
+    if ($stap) {
+        [$st, $j, $f] = bb_aanroep('POST', '/posts/' . rawurlencode($id) . '/' . $stap, new stdClass());
+        if ($f) return $f;
+    }
+    return bb_post_verwijderen($id);
+}
+/** Haalt alleen getallen uit het antwoord (op één niveau diep), zodat we geen onbekende velden doorgeven. */
+function bb_cijfers($m, $diepte = 0) {
+    $uit = [];
+    if (!is_array($m)) return $uit;
+    foreach ($m as $k => $v) {
+        if (!is_string($k) || count($uit) >= 40) continue;
+        $k = substr(preg_replace('/[^A-Za-z0-9_.\-]/', '', $k), 0, 60);
+        if ($k === '') continue;
+        if (is_int($v) || is_float($v)) $uit[$k] = $v;
+        elseif (is_array($v) && isset($v['value']) && (is_int($v['value']) || is_float($v['value']))) $uit[$k] = $v['value'];
+        elseif (is_array($v) && $diepte < 1) foreach (bb_cijfers($v, 1) as $k2 => $w) $uit[$k . '.' . $k2] = $w;
+    }
+    return $uit;
+}
+/** Cijfers van één BrightBean-post. @return array [rijen [accountId, cijfers, vastgelegd], foutTekst|null] */
+function bb_analytics_post($id) {
+    [$st, $j, $f] = bb_aanroep('GET', '/analytics/posts/' . rawurlencode($id));
+    if ($f) return [[], $f];
+    $uit = [];
+    foreach (social_lijst_uit($j, ['data']) as $r) {
+        if (!is_array($r)) continue;
+        $laatste = null;
+        foreach ((array)($r['snapshots'] ?? []) as $sn) {
+            if (!is_array($sn)) continue;
+            if ($laatste === null || (string)($sn['capturedAt'] ?? '') >= (string)($laatste['capturedAt'] ?? '')) $laatste = $sn;
+        }
+        $m = $laatste === null ? [] : (is_array($laatste['metrics'] ?? null) ? $laatste['metrics'] : $laatste);
+        $uit[] = ['accountId' => (string)($r['accountId'] ?? ''), 'cijfers' => bb_cijfers($m), 'vastgelegd' => (string)($laatste['capturedAt'] ?? '')];
+    }
+    return [$uit, null];
+}
+/** Cijfers van een kanaal (laatste 30 dagen). @return array [[cijfers, vastgelegd], foutTekst|null] */
+function bb_analytics_kanaal($id) {
+    [$st, $j, $f] = bb_aanroep('GET', '/analytics/accounts/' . rawurlencode($id) . '?windowDays=30');
+    if ($f) return [null, $f];
+    $d = bb_uitpakken($j, 'metrics');
+    return [['cijfers' => bb_cijfers($d['metrics'] ?? []), 'vastgelegd' => (string)($d['capturedAt'] ?? '')], null];
 }
 
 // ---- Postiz ------------------------------------------------------------------------------
@@ -450,18 +621,45 @@ function social_doorzet_extern($p, $post, $dt) {
     foreach ($post['media'] as $m) if (!empty($uit['externMedia'][$p][$m['id']])) $mediaIds[] = $uit['externMedia'][$p][$m['id']];
     foreach ($todo as $id => $a) {
         $tekst = $post['perNetwerk'][$a['netwerk']] ?? $post['tekst'];
-        if ($p === 'brightbean') [$pid, $f] = bb_post_maken($post['id'], $id, $tekst, $post['titel'] ?? '', $mediaIds, $dt);
-        else [$pid, $f] = pz_post_maken($id, $a['platform'] ?? '', $tekst, $post['titel'] ?? '', $mediaIds, $dt);
-        $uit['resultaten'][$id] = $f ? ['ok' => false, 'fout' => $f, 'netwerk' => $a['netwerk'], 'naam' => $a['naam']] : ['ok' => true, 'externId' => (string)$pid, 'netwerk' => $a['netwerk'], 'naam' => $a['naam']];
+        if ($p === 'brightbean') $r = bb_post_maken($post['id'], $id, $tekst, $post['titel'] ?? '', $a['netwerk'], $mediaIds, $dt, $uit['resultaten'][$id] ?? []);
+        else {
+            [$pid, $f] = pz_post_maken($id, $a['platform'] ?? '', $tekst, $post['titel'] ?? '', $mediaIds, $dt);
+            $r = $f ? ['ok' => false, 'fout' => $f] : ['ok' => true, 'externId' => (string)$pid];
+        }
+        $uit['resultaten'][$id] = $r + ['netwerk' => $a['netwerk'], 'naam' => $a['naam']];
     }
     return $uit;
 }
 function social_extern_naam($post) { return social_provider_naam($post['externProvider'] ?? ''); }
+/** Staat er (nog) iets te wachten op goedkeuring in de externe tool? */
+function social_wacht_op_goedkeuring($post) {
+    foreach ($post['resultaten'] ?? [] as $r) if (!empty($r['ok']) && empty($r['ingetrokken']) && ($r['toestand'] ?? '') === 'wacht') return true;
+    return false;
+}
+/** Haalt de stand van alle doorgezette accounts op en zet de post op "geplaatst" als alles gepubliceerd is. @return array [post, foutTekst|null] */
+function social_extern_bijwerken($post) {
+    $n = 0; $mis = 0; $eerste = null;
+    foreach ($post['resultaten'] ?? [] as $id => $r) {
+        if (empty($r['ok']) || !empty($r['ingetrokken']) || empty($r['externId'])) continue;
+        $n++;
+        $s = bb_post_status($r['externId']);
+        if ($s['fout'] !== null) { $mis++; $eerste = $eerste ?? $s['fout']; continue; }
+        $post['resultaten'][$id]['toestand'] = $s['toestand'];
+        $post['resultaten'][$id]['url'] = $s['url'];
+        $post['resultaten'][$id]['liveFout'] = $s['liveFout'];
+        $post['resultaten'][$id]['gecontroleerd'] = time() * 1000;
+    }
+    if ($n && $mis === $n) return [$post, $eerste];
+    $actief = array_filter($post['resultaten'] ?? [], fn($r) => !empty($r['ok']) && empty($r['ingetrokken']));
+    if ($actief && !array_filter($actief, fn($r) => ($r['toestand'] ?? '') !== 'gepubliceerd') && in_array($post['status'] ?? '', ['doorgezet', 'ingepland'], true)) $post['status'] = 'geplaatst';
+    $post['updatedAt'] = time() * 1000;
+    return [$post, null];
+}
 function social_status_tekst($post) {
     $st = $post['status'] ?? 'concept';
     $x = !empty($post['externProvider']);
     if ($st === 'doorgezet') return sprintf('Doorgezet naar %s', social_extern_naam($post));
-    if ($st === 'ingepland') return $x ? sprintf('Ingepland bij %s', social_extern_naam($post)) : 'In de agenda (zelf plaatsen)';
+    if ($st === 'ingepland') return !$x ? 'In de agenda (zelf plaatsen)' : (social_wacht_op_goedkeuring($post) ? sprintf('Wacht op goedkeuring in %s', social_extern_naam($post)) : sprintf('Ingepland bij %s', social_extern_naam($post)));
     if ($st === 'geplaatst') return 'Geplaatst';
     if ($st === 'ingetrokken') return 'Ingetrokken';
     return 'Concept';

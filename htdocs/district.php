@@ -247,13 +247,14 @@ const ROLES = [
 // ---- Social planner (Campaigns → Online → Social planner) ------------------
 // Which tool publishes the posts: 'handmatig' (the default, meaning manual: no
 // connection, you post yourself and the planner keeps the plan and the
-// calendar), 'brightbean' (BrightBean Studio) or 'postiz'. IT also picks this
+// calendar), 'brightbean' (BrightBean) or 'postiz'. IT also picks this
 // in the planner ("Connection"); a choice made there overrides this line.
 // define('SOCIAL_PROVIDER', 'handmatig');
 // Preferably enter the address and API key of the tool in the planner (the key
 // is stored on the server only and is never shown again); if you would
 // rather fix them here:
-// BrightBean Studio: leave the address empty to use the free hosted version (https://studio.brightbean.xyz).
+// BrightBean: leave the address empty for hosted BrightBean (https://api-platform.brightbean.xyz); only if you run your own
+// BrightBean Studio server, enter its address. The API key of hosted BrightBean starts with bb_live_.
 // define('BRIGHTBEAN_URL', 'https://brightbean.your-domain.org');   // without /api/v1
 // define('BRIGHTBEAN_API_KEY', '...');
 // define('POSTIZ_URL', 'https://api.postiz.com/public/v1');         // ends in /public/v1
