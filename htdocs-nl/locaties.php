@@ -28,7 +28,7 @@ if (empty($_SESSION['user_id'])) {
       <button class="secondary" data-view="targets" onclick="toonView('targets')">Targets</button>
       <button class="secondary" data-view="campagne_ideeen" onclick="toonView('campagne_ideeen')">Ideeontwikkeling</button>
     </div>
-    <div class="right">
+    <div class="right" id="lijst-tools">
       <input id="zoek" placeholder="Zoek op naam of plaats…" style="width:220px;" oninput="renderLijst()" />
       <select id="sorteer" onchange="renderLijst()" style="width:auto;">
         <option value="instantie-az">Instantie A-Z</option>
@@ -87,13 +87,7 @@ if (empty($_SESSION['user_id'])) {
 
     <div class="toolbar" style="margin-top:26px; margin-bottom:0;">
       <strong>Campagnes — Online</strong>
-      <span style="display:flex; gap:8px; flex-wrap:wrap;">
-        <?php if (heeft_rol(['admin', 'voorzitter', 'social_media_coordinator'])): ?>
-        <a class="primary" style="padding:8px 14px; border-radius:6px; text-decoration:none; background:var(--primary); color:#fff;" href="mailbouwer.php">✉ E-mail bouwen</a>
-        <a class="primary" style="padding:8px 14px; border-radius:6px; text-decoration:none; background:var(--primary); color:#fff;" href="social.php">📣 Social plannen</a>
-        <?php endif; ?>
-        <button class="primary" onclick="openNieuweCampagne('online')">+ Nieuwe campagne (online)</button>
-      </span>
+      <button class="primary" onclick="openNieuweCampagne('online')">+ Nieuwe campagne (online)</button>
     </div>
     <p style="color:var(--grey); font-size:12px; margin:4px 0 10px;">Social media, Laposta e.d. — goedkeuring door de Coördinator Social Media.</p>
     <table>
@@ -104,6 +98,7 @@ if (empty($_SESSION['user_id'])) {
     <?php if (heeft_rol(['admin', 'voorzitter', 'social_media_coordinator'])): ?>
     <div class="toolbar" style="margin-top:26px; margin-bottom:0;">
       <strong>E-mailcampagnes</strong>
+      <a class="btn-primary" href="mailbouwer.php">✉ E-mail bouwen</a>
     </div>
     <p style="color:var(--grey); font-size:12px; margin:4px 0 10px;">Gebouwd met de e-mailbouwer (verzonden via Laposta, Mailchimp, Brevo of als HTML-export). De uitvoerdatum staat automatisch in de Gezamenlijke agenda.</p>
     <table>
@@ -113,6 +108,7 @@ if (empty($_SESSION['user_id'])) {
 
     <div class="toolbar" style="margin-top:26px; margin-bottom:0;">
       <strong>Social posts</strong>
+      <a class="btn-primary" href="social.php">📣 Social plannen</a>
     </div>
     <p style="color:var(--grey); font-size:12px; margin:4px 0 10px;">Gemaakt met de social planner (foto's en video voor meerdere netwerken tegelijk). Posts met een datum staan automatisch in de Gezamenlijke agenda.</p>
     <table>
@@ -357,6 +353,8 @@ let huidigeLocatieId = null;
 
 function toonView(v) {
   ['lijst','bulk','campagnes','targets','campagne_ideeen'].forEach(x => document.getElementById('view-' + x).style.display = x === v ? '' : 'none');
+  // Zoeken, sorteren, duplicaten opruimen en + Nieuwe locatie horen alleen bij het Klantenbestand.
+  document.getElementById('lijst-tools').style.display = v === 'lijst' ? '' : 'none';
   if (v === 'campagnes') laadCampagnes();
   if (v === 'targets') laadTargets();
   if (v === 'campagne_ideeen') laadIdeeen();
