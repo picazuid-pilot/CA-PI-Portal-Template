@@ -4,6 +4,21 @@ Highlights of the PI Work Portal template, newest first. Everything below is in 
 
 ## December 2026
 
+### 📊 Campaign statistics and activity log (online campaigns)
+
+New page **Campaigns → Online → 📊 Campaign statistics** for the chair, IT and the PI Social Media Coordinator.
+
+- **Activity log, like the activities per PI Location:** everything that happens with online campaigns is recorded with who did it, when, and for which campaign: building, saving, exporting, test-sending, pushing, scheduling and sending emails; creating, scheduling, pushing, withdrawing and deleting social posts; creating, editing, approving and rejecting online campaigns; connection changes. Saving the same item again within ten minutes is merged into one line. The log is stored in `data/campagnelog/<year>.jsonl` (append only; no API keys and no participant names in it).
+- **Manual activities:** add things that happened outside the portal, such as a post someone placed themselves or a press release. The author or IT can delete one; the deletion stays visible in the log.
+- **Statistics per campaign:** link an email or social post to an online campaign with the drop-down on the page, and see per campaign its status, whether it was executed, the emails and posts that belong to it and their numbers. *Update numbers* fetches them from the service: for emails (Laposta, Mailchimp or Brevo) sent, delivered, opened, clicked, unsubscribed, bounced and complaints; for posts (hosted BrightBean) the numbers per network. An email that the service reports as sent is marked *Sent*. Numbers are only fetched when you ask (at most 25 items at a time, 20 requests per 10 minutes).
+- Filter the log on campaign, part, date and text, and show executed campaigns only.
+- Note: the Mailchimp and Brevo calls follow their public API documentation but have only been tested against a simulated service so far; compare the first numbers with the service itself.
+
+### 🧹 Campaigns page tidied up
+
+- The search / sort / clean up duplicates / new location row now only appears on the *Customers* tab; on the other tabs it did nothing.
+- *Build email* and *Social planner* moved from the *Online* header to the headers of *Email campaigns* and *Social posts*, in the same style as the "+ New campaign" buttons. New buttons always go at the top right of the table they belong to.
+
 ### 🔒 Email builder and social planner: who may use them
 
 Only the **chair**, **IT** and the **PI Social Media Coordinator** can use the email builder and the social planner. The PI Media Coordinator keeps the physical campaigns (approving and editing) but no longer sees the *Build email* and *Social planner* buttons or the *Email campaigns* and *Social posts* tables, and the pages and the API refuse access. Setting up the connections (Laposta, Mailchimp, Brevo, BrightBean, Postiz) stays with IT only.
@@ -12,7 +27,7 @@ Fixed in the English version: these two tools looked for the Dutch role key `voo
 
 ### 📣 Social planner — video and several networks at once
 
-**Campaigns → Online → Social planner**: prepare one post for several networks at once, with photos and video, and plan it in the shared calendar.
+**Campaigns → Social posts → Social planner**: prepare one post for several networks at once, with photos and video, and plan it in the shared calendar.
 
 - **One post, many networks:** pick the accounts (Facebook, Instagram, LinkedIn, X, Threads, Bluesky, Mastodon, TikTok, YouTube, Pinterest, Google Business Profile), write one text and optionally a separate text per network. A live check per network warns about text length, missing photo/video (Instagram, TikTok, YouTube, Pinterest) and a missing YouTube title before anything is sent.
 - **Photos and video:** upload JPG, PNG, GIF, WebP, MP4, MOV or WebM with preview and reordering (up to 10 files per post). The real size limit is that of your hosting and is shown on screen. Files are recognised by their content, stored on your own server and only visible to logged-in coordinators.
@@ -30,7 +45,7 @@ Fixed in the English version: these two tools looked for the Dutch role key `voo
 
 ### ✉ Email builder — build, export or send
 
-A Laposta-style block editor inside **Campaigns → Online → Build email**, so a district can design newsletters without leaving the portal.
+A Laposta-style block editor inside **Campaigns → Email campaigns → Build email**, so a district can design newsletters without leaving the portal.
 
 - **Blocks:** title, text (bold, links, lists), image, text + image, columns, button, divider, spacer, video link, social icons, and a **standard-text block** (C.A. slogan with ™ or ®, Tradition Six, disclaimer — Dutch and English).
 - **Drag and drop** (or ↑ ↓), live **desktop / mobile preview**, test email to yourself.

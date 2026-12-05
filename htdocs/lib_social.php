@@ -710,3 +710,18 @@ function social_media_koppelen($post, $oud) {
     foreach ($post['media'] as $m) { $r = social_media_lees($m['id']); if ($r && ($r['postId'] ?? null) !== $post['id']) { $r['postId'] = $post['id']; social_media_schrijf($r); } }
     foreach (array_column($oud['media'] ?? [], 'id') as $id) if (!in_array($id, $nieuw, true)) social_media_verwijder($id);
 }
+
+// Fetch the numbers of a post from BrightBean (per channel); used by the planner and the statistics page.
+function social_post_cijfers_ophalen($post) {
+    $uit = []; $fouten = [];
+    foreach ($post['resultaten'] ?? [] as $id => $r) {
+        if (empty($r['ok']) || !empty($r['ingetrokken']) || empty($r['externId'])) continue;
+        $naam = ($r['naam'] ?? $id);
+        [$rijen, $f] = bb_analytics_post($r['externId']);
+        if ($f) { $fouten[] = $naam . ': ' . $f; if (!$uit) break; continue; }
+        $c = []; $v = '';
+        foreach ($rijen as $x) { $c += $x['cijfers']; if ($x['vastgelegd'] > $v) $v = $x['vastgelegd']; }
+        $uit[] = ['id' => $id, 'netwerk' => $r['netwerk'] ?? '', 'naam' => $naam, 'cijfers' => (object)$c, 'vastgelegd' => $v];
+    }
+    return [$uit, $fouten];
+}

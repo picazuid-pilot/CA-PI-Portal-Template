@@ -679,3 +679,36 @@ function mail_doorzet_brevo($m, $inst, $dt) {
     if ($dt) $u['ingepland'] = true;
     return $u;
 }
+
+/** Cijfers van een doorgezette e-mail ophalen bij de dienst. Geeft [cijfers, fout]; de cijfers hebben bij elke dienst dezelfde velden. */
+function mail_cijfers_ophalen($m) {
+    $p = $m['externProvider'] ?? (!empty($m['lapostaCampaignId']) ? 'laposta' : '');
+    $id = $p !== '' ? mail_extern_id($m, $p) : null;
+    if (!$id) return [null, 'Deze e-mail is nog niet doorgezet.'];
+    $g = function ($a, ...$sleutels) { foreach ($sleutels as $k) if (is_array($a) && isset($a[$k]) && is_numeric($a[$k])) return (int)$a[$k]; return 0; };
+    if ($p === 'laposta') {
+        [$st, $json, $fout] = laposta_aanroep('GET', '/report/' . rawurlencode((string)$id));
+        if ($fout) return [null, $fout];
+        $r = $json['report'] ?? $json;
+        if (!is_array($r) || !isset($r['sent'])) return [null, sprintf('%s gaf geen cijfers terug.', 'Laposta')];
+        $c = ['verzonden' => $g($r, 'sent'), 'afgeleverd' => $g($r, 'accepted'), 'geopend' => $g($r, 'opened_unique'), 'kliks' => $g($r, 'clicked_unique'),
+            'afgemeld' => $g($r, 'unsubscribed'), 'bounces' => $g($r, 'hardbounced') + $g($r, 'softbounced'), 'klachten' => $g($r, 'complained')];
+    } elseif ($p === 'mailchimp') {
+        [$st, $json, $fout] = mailchimp_aanroep('GET', '/reports/' . rawurlencode((string)$id));
+        if ($fout) return [null, $fout];
+        if (!is_array($json) || !isset($json['emails_sent'])) return [null, sprintf('%s gaf geen cijfers terug.', 'Mailchimp')];
+        $bounces = $g($json['bounces'] ?? [], 'hard_bounces') + $g($json['bounces'] ?? [], 'soft_bounces');
+        $c = ['verzonden' => $g($json, 'emails_sent'), 'afgeleverd' => max(0, $g($json, 'emails_sent') - $bounces), 'geopend' => $g($json['opens'] ?? [], 'unique_opens'),
+            'kliks' => $g($json['clicks'] ?? [], 'unique_subscriber_clicks', 'unique_clicks'), 'afgemeld' => $g($json, 'unsubscribed'), 'bounces' => $bounces, 'klachten' => $g($json, 'abuse_reports')];
+    } elseif ($p === 'brevo') {
+        [$st, $json, $fout] = brevo_aanroep('GET', '/emailCampaigns/' . rawurlencode((string)$id) . '?statistics=globalStats');
+        if ($fout) return [null, $fout];
+        $s = $json['statistics']['globalStats'] ?? null;
+        if (!is_array($s) || !isset($s['sent'])) return [null, sprintf('%s gaf geen cijfers terug.', 'Brevo')];
+        $c = ['verzonden' => $g($s, 'sent'), 'afgeleverd' => $g($s, 'delivered'), 'geopend' => $g($s, 'uniqueViews'), 'kliks' => $g($s, 'uniqueClicks'),
+            'afgemeld' => $g($s, 'unsubscriptions'), 'bounces' => $g($s, 'hardBounces') + $g($s, 'softBounces'), 'klachten' => $g($s, 'complaints')];
+    } else {
+        return [null, sprintf('%s gaf geen cijfers terug.', mail_provider_naam($p))];
+    }
+    return [$c, null];
+}

@@ -3,6 +3,7 @@ require __DIR__ . '/config.php';
 header('Content-Type: application/json; charset=utf-8');
 require_login();
 require_once __DIR__ . '/lib_social.php';
+require_once __DIR__ . '/lib_campagnelog.php';
 
 $action = $_GET['action'] ?? '';
 
@@ -102,6 +103,7 @@ switch ($action) {
         $p['updatedAt'] = time() * 1000;
         write_json(social_pad($p['id']), $p);
         social_media_koppelen($p, []);
+        campagne_log('social', 'social_aangemaakt', ['itemId' => $p['id'], 'naam' => $p['naam']]);
         respond(['post' => social_post_uit($p)], 201);
         break;
     }
@@ -127,6 +129,7 @@ switch ($action) {
         $p['updatedAt'] = time() * 1000;
         write_json(social_pad($p['id']), $p);
         social_media_koppelen($p, $oud);
+        campagne_log('social', 'social_gewijzigd', ['itemId' => $p['id'], 'naam' => $p['naam'], 'campagneId' => $p['campagneId'] ?? ''], 600);
         respond(['post' => social_post_uit($p)]);
         break;
     }
@@ -142,6 +145,7 @@ switch ($action) {
         foreach ($p['media'] ?? [] as $m) social_media_verwijder($m['id']);
         @unlink(social_pad($p['id']));
         @unlink(social_pad($p['id']) . '.lock');
+        campagne_log('social', 'social_verwijderd', ['itemId' => $p['id'], 'naam' => $p['naam'] ?? '', 'campagneId' => $p['campagneId'] ?? '']);
         respond(['ok' => true]);
         break;
     }
@@ -228,6 +232,7 @@ switch ($action) {
             }
         }
         write_json(social_instellingen_pad(), $i);
+        campagne_log('social', 'social_koppeling_gewijzigd', ['tekst' => social_provider_naam(social_provider_actief())]);
         respond(['ok' => true, 'instellingen' => social_instellingen_lees()]);
         break;
     }
@@ -255,6 +260,7 @@ switch ($action) {
             if ($probleem) respond(['error' => implode(' ', $probleem), 'problemen' => $probleem], 400);
             $post['status'] = 'ingepland'; $post['updatedAt'] = time() * 1000;
             write_json(social_pad($post['id']), $post);
+            campagne_log('social', 'social_in_agenda', ['itemId' => $post['id'], 'naam' => $post['naam'] ?? '', 'campagneId' => $post['campagneId'] ?? '', 'extra' => ['datum' => $post['uitvoerDatum'] ?? '', 'tijd' => $post['uitvoerTijd'] ?? '']]);
             respond(['post' => social_post_uit($post)]);
         }
 
@@ -286,6 +292,7 @@ switch ($action) {
         if ($ok - $vorigeOk <= 0) {
             write_json(social_pad($post['id']), $post);
             $eerste = ''; foreach ($u['resultaten'] as $r) if (empty($r['ok'])) { $eerste = ($r['naam'] ?? '') . ': ' . ($r['fout'] ?? ''); break; }
+            campagne_log('social', 'social_doorzetten_mislukt', ['itemId' => $post['id'], 'naam' => $post['naam'] ?? '', 'campagneId' => $post['campagneId'] ?? '', 'tekst' => $eerste]);
             respond(['error' => sprintf('Doorzetten is bij geen enkel account gelukt. %s', $eerste), 'post' => social_post_uit($post)], 502);
         }
         $post['externProvider'] = $p;
@@ -295,6 +302,7 @@ switch ($action) {
         $post['doorgezetDoor'] = $_SESSION['user_name'] ?? current_user_slug();
         $post['updatedAt'] = time() * 1000;
         write_json(social_pad($post['id']), $post);
+        campagne_log('social', $plan ? 'social_ingepland' : 'social_doorgezet', ['itemId' => $post['id'], 'naam' => $post['naam'] ?? '', 'campagneId' => $post['campagneId'] ?? '', 'tekst' => social_provider_naam($p), 'extra' => ['ok' => $ok, 'totaal' => count($post['accounts']), 'datum' => $post['uitvoerDatum'] ?? '', 'tijd' => $post['uitvoerTijd'] ?? '']]);
         respond(['post' => social_post_uit($post), 'gedeeltelijk' => $post['gedeeltelijk']]);
         break;
     }
@@ -318,6 +326,7 @@ switch ($action) {
         if (!array_filter($post['resultaten'], fn($r) => !empty($r['ok']) && empty($r['ingetrokken']))) $post['status'] = 'ingetrokken';
         $post['updatedAt'] = time() * 1000;
         write_json(social_pad($post['id']), $post);
+        campagne_log('social', 'social_ingetrokken', ['itemId' => $post['id'], 'naam' => $post['naam'] ?? '', 'campagneId' => $post['campagneId'] ?? '', 'extra' => ['fouten' => count($fouten)]]);
         if ($fouten) respond(['error' => implode(' ', $fouten), 'post' => social_post_uit($post)], 502);
         respond(['post' => social_post_uit($post)]);
         break;
@@ -333,9 +342,11 @@ switch ($action) {
         if (social_sleutel('brightbean') === '') respond(['error' => sprintf('%s is nog niet gekoppeld; vraag IT om de API-sleutel in te stellen.', social_provider_naam('brightbean'))], 400);
         social_limiet('status', 60);
         @set_time_limit(120);
+        $voor = ($post['status'] ?? '') . json_encode(array_map(function ($r) { return $r['toestand'] ?? ''; }, $post['resultaten'] ?? []));
         [$post, $fout] = social_extern_bijwerken($post);
         if ($fout) respond(['error' => $fout], 502);
         write_json(social_pad($post['id']), $post);
+        if ($voor !== ($post['status'] ?? '') . json_encode(array_map(function ($r) { return $r['toestand'] ?? ''; }, $post['resultaten'] ?? []))) campagne_log('social', 'social_status', ['itemId' => $post['id'], 'naam' => $post['naam'] ?? '', 'campagneId' => $post['campagneId'] ?? '', 'tekst' => (string)($post['status'] ?? '')]);
         respond(['post' => social_post_uit($post)]);
         break;
     }
@@ -348,16 +359,7 @@ switch ($action) {
         if (social_sleutel('brightbean') === '') respond(['error' => sprintf('%s is nog niet gekoppeld; vraag IT om de API-sleutel in te stellen.', social_provider_naam('brightbean'))], 400);
         social_limiet('cijfers', 40);
         @set_time_limit(120);
-        $uit = []; $fouten = [];
-        foreach ($post['resultaten'] ?? [] as $id => $r) {
-            if (empty($r['ok']) || !empty($r['ingetrokken']) || empty($r['externId'])) continue;
-            $naam = ($r['naam'] ?? $id);
-            [$rijen, $f] = bb_analytics_post($r['externId']);
-            if ($f) { $fouten[] = $naam . ': ' . $f; if (!$uit) break; continue; }
-            $c = []; $v = '';
-            foreach ($rijen as $x) { $c += $x['cijfers']; if ($x['vastgelegd'] > $v) $v = $x['vastgelegd']; }
-            $uit[] = ['id' => $id, 'netwerk' => $r['netwerk'] ?? '', 'naam' => $naam, 'cijfers' => (object)$c, 'vastgelegd' => $v];
-        }
+        [$uit, $fouten] = social_post_cijfers_ophalen($post);
         if (!$uit && $fouten) respond(['error' => implode(' ', $fouten)], 502);
         respond(['cijfers' => $uit, 'fouten' => $fouten]);
         break;
@@ -394,6 +396,7 @@ switch ($action) {
         if (!in_array($nieuw, $toegestaan[$post['status'] ?? 'concept'] ?? [], true)) respond(['error' => 'Deze statuswijziging is niet toegestaan.'], 400);
         $post['status'] = $nieuw; $post['updatedAt'] = time() * 1000;
         write_json(social_pad($post['id']), $post);
+        campagne_log('social', $nieuw === 'geplaatst' ? 'social_geplaatst' : 'social_terug', ['itemId' => $post['id'], 'naam' => $post['naam'] ?? '', 'campagneId' => $post['campagneId'] ?? '', 'tekst' => $nieuw]);
         respond(['post' => social_post_uit($post)]);
         break;
     }

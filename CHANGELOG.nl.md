@@ -4,6 +4,21 @@ De belangrijkste updates van het PI Werkportaal-sjabloon, nieuwste bovenaan. All
 
 ## December 2026
 
+### 📊 Campagne statistieken en logboek (online campagnes)
+
+Nieuwe pagina **Campagnes → Online → 📊 Campagne statistieken** voor de voorzitter, IT en de PI Coördinator Social Media.
+
+- **Logboek, zoals de activiteiten per PI Locatie:** alles wat er met online campagnes gebeurt wordt vastgelegd met wie het deed, wanneer en bij welke campagne: e-mails bouwen, opslaan, exporteren, testen, doorzetten, inplannen en verzenden; social posts aanmaken, inplannen, doorzetten, intrekken en verwijderen; online campagnes aanmaken, aanpassen, goedkeuren en afwijzen; wijzigingen aan de koppelingen. Hetzelfde onderdeel binnen tien minuten opnieuw opslaan wordt samengevoegd tot één regel. Het logboek staat in `data/campagnelog/<jaar>.jsonl` (alleen toevoegen; geen API-sleutels en geen namen van deelnemers).
+- **Handmatige activiteiten:** voeg dingen toe die buiten het portaal gebeurd zijn, zoals een bericht dat iemand zelf geplaatst heeft of een persbericht. De maker of IT kan een activiteit verwijderen; de verwijdering blijft zichtbaar in het logboek.
+- **Statistieken per campagne:** koppel een e-mail of social post met de keuzelijst op de pagina aan een online campagne en zie per campagne de status, of hij uitgevoerd is, de bijbehorende e-mails en posts en hun cijfers. *Cijfers bijwerken* haalt ze op bij de dienst: bij e-mails (Laposta, Mailchimp of Brevo) verzonden, afgeleverd, geopend, geklikt, afgemeld, bounces en klachten; bij posts (gehost BrightBean) de cijfers per netwerk. Een e-mail die de dienst als verzonden meldt krijgt de status *Verzonden*. Cijfers worden alleen opgehaald als je erom vraagt (maximaal 25 onderdelen per keer, 20 verzoeken per 10 minuten).
+- Filter het logboek op campagne, onderdeel, datum en tekst, en toon alleen uitgevoerde campagnes.
+- Let op: de aanroepen voor Mailchimp en Brevo volgen hun openbare API-documentatie, maar zijn tot nu toe alleen getest tegen een nagebootste dienst; vergelijk de eerste cijfers met de dienst zelf.
+
+### 🧹 Campagnepagina opgeruimd
+
+- De rij met zoeken / sorteren / duplicaten opruimen / nieuwe locatie staat nu alleen op het tabblad *Klantenbestand*; op de andere tabbladen deed ze niets.
+- *E-mail bouwen* en *Social plannen* staan niet meer in de kop van *Online* maar in de koppen van *E-mailcampagnes* en *Social posts*, in dezelfde stijl als de "+ Nieuwe campagne"-knoppen. Nieuwe knoppen komen altijd rechtsboven bij de tabel waar ze bij horen.
+
 ### 🔒 E-mailbouwer en social planner: wie mag ze gebruiken
 
 Alleen de **voorzitter**, **IT** en de **PI Coördinator Social Media** kunnen de e-mailbouwer en de social planner gebruiken. De PI Media Coördinator houdt de fysieke campagnes (goedkeuren en bewerken), maar ziet de knoppen *E-mail bouwen* en *Social plannen* en de tabellen *E-mailcampagnes* en *Social posts* niet meer, en de pagina's en de API weigeren toegang. De koppelingen instellen (Laposta, Mailchimp, Brevo, BrightBean, Postiz) blijft alleen voor IT.
@@ -12,7 +27,7 @@ Opgelost in de Engelse versie: deze twee tools zochten naar de Nederlandse rolsl
 
 ### 📣 Social planner: video en meerdere netwerken tegelijk
 
-**Campagnes → Online → Social plannen**: bereid één post voor meerdere netwerken tegelijk voor, met foto's en video, en plan hem in de Gezamenlijke agenda.
+**Campagnes → Social posts → Social plannen**: bereid één post voor meerdere netwerken tegelijk voor, met foto's en video, en plan hem in de Gezamenlijke agenda.
 
 - **Eén post, meerdere netwerken:** kies de accounts (Facebook, Instagram, LinkedIn, X, Threads, Bluesky, Mastodon, TikTok, YouTube, Pinterest, Google Bedrijfsprofiel), schrijf één tekst en eventueel een eigen tekst per netwerk. Een controle per netwerk waarschuwt vooraf voor te lange tekst, ontbrekende foto of video (Instagram, TikTok, YouTube, Pinterest) en een ontbrekende YouTube-titel.
 - **Foto's en video:** upload JPG, PNG, GIF, WebP, MP4, MOV of WebM met voorbeeld en volgorde (maximaal 10 bestanden per post). De echte maximumgrootte is die van je hosting en staat op het scherm. Bestanden worden herkend aan hun inhoud, staan op je eigen server en zijn alleen zichtbaar voor ingelogde coördinatoren.
@@ -30,7 +45,7 @@ Opgelost in de Engelse versie: deze twee tools zochten naar de Nederlandse rolsl
 
 ### ✉ E-mailbouwer: bouwen, exporteren of versturen
 
-Een blokkeneditor in de stijl van Laposta onder **Campagnes → Online → E-mail bouwen**, zodat een district nieuwsbrieven kan maken zonder het portaal te verlaten.
+Een blokkeneditor in de stijl van Laposta onder **Campagnes → E-mailcampagnes → E-mail bouwen**, zodat een district nieuwsbrieven kan maken zonder het portaal te verlaten.
 
 - **Blokken:** titel, tekst (vet, links, lijsten), afbeelding, tekst + afbeelding, kolommen, knop, lijn, witruimte, videolink, sociale iconen en een **standaardtekst-blok** (C.A.-slogan met ™ of ®, 6e Traditie, disclaimer; Nederlands en Engels).
 - **Slepen** (of ↑ ↓), live voorbeeld voor **computer en mobiel**, testmail naar jezelf.

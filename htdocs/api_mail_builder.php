@@ -3,6 +3,7 @@ require __DIR__ . '/config.php';
 header('Content-Type: application/json; charset=utf-8');
 require_login();
 require_once __DIR__ . '/lib_mail.php';
+require_once __DIR__ . '/lib_campagnelog.php';
 
 $action = $_GET['action'] ?? '';
 const MAIL_BOUW_ROLLEN = ['admin', 'chair', 'social_media_coordinator'];
@@ -92,6 +93,7 @@ switch ($action) {
         $cid = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)($in['campagneId'] ?? ''));
         if ($cid !== '' && is_file(DATA_DIR . '/campagnes/' . $cid . '.json')) $m['campagneId'] = $cid;
         write_json(mail_pad($m['id']), $m);
+        campagne_log('mail', 'mail_aangemaakt', ['itemId' => $m['id'], 'naam' => $m['naam'], 'campagneId' => $m['campagneId'] ?? '']);
         respond(['mail' => $m], 201);
         break;
     }
@@ -109,6 +111,7 @@ switch ($action) {
         $m['uitvoerDatum'] = $d; $m['uitvoerTijd'] = $t;
         $m['updatedAt'] = time() * 1000;
         write_json(mail_pad($m['id']), $m);
+        campagne_log('mail', 'mail_gewijzigd', ['itemId' => $m['id'], 'naam' => $m['naam'], 'campagneId' => $m['campagneId'] ?? ''], 600);
         respond(['mail' => $m]);
         break;
     }
@@ -119,6 +122,7 @@ switch ($action) {
         if (!$m) respond(['error' => 'Email campaign not found.'], 404);
         if (in_array($m['status'] ?? 'concept', ['ingepland', 'verzonden'], true)) respond(['error' => sprintf('A scheduled or sent email cannot be deleted here; withdraw it in %s first.', mail_extern_naam($m))], 409);
         @unlink(mail_pad($m['id']));
+        campagne_log('mail', 'mail_verwijderd', ['itemId' => $m['id'], 'naam' => $m['naam'], 'campagneId' => $m['campagneId'] ?? '']);
         respond(['ok' => true]);
         break;
     }
@@ -205,6 +209,7 @@ switch ($action) {
         }
         unset($i['lapostaSleutel'], $i['sleutel']);
         write_json(mail_instellingen_pad(), $i);
+        campagne_log('mail', 'mail_koppeling_gewijzigd', ['tekst' => mail_provider_naam($p)]);
         respond(['ok' => true, 'sleutelAanwezig' => mail_gekoppeld($p), 'provider' => $p, 'instellingen' => mail_instellingen_lees()]);
         break;
     }
@@ -230,6 +235,8 @@ switch ($action) {
         $m = mail_velden_uit_invoer($in, []);
         $doel = (string)($in['doel'] ?? 'algemeen');
         if (!isset(mail_export_doelen()[$doel])) $doel = 'algemeen';
+        $xm = mail_lees($_GET['id'] ?? '');
+        campagne_log('mail', 'mail_html_export', ['itemId' => $xm['id'] ?? '', 'naam' => $m['naam'] ?: $m['onderwerp'], 'campagneId' => $xm['campagneId'] ?? '', 'extra' => ['doel' => $doel]]);
         respond(['html' => mail_render($m, $doel), 'bestandsnaam' => mail_bestandsnaam($m['naam'] ?: $m['onderwerp']), 'doel' => $doel]);
         break;
     }
@@ -247,6 +254,8 @@ switch ($action) {
         // A test email always goes to yourself only, via the portal's own mail server (not via Laposta).
         $ok = smtp_send($naar, '[TEST] ' . ($m['onderwerp'] ?: $m['naam']), mail_render($m), true);
         if (!$ok) respond(['error' => 'The test email could not be sent. Use the preview on screen instead.'], 502);
+        $xm = mail_lees($_GET['id'] ?? '');
+        campagne_log('mail', 'mail_testmail', ['itemId' => $xm['id'] ?? '', 'naam' => $m['naam'] ?: $m['onderwerp'], 'campagneId' => $xm['campagneId'] ?? '']);
         respond(['ok' => true, 'naar' => $naar]);
         break;
     }
@@ -283,6 +292,7 @@ switch ($action) {
             if ($p === 'laposta') $m['lapostaCampaignId'] = (string)$u['id'];
         }
         if ($u['fout']) {
+            campagne_log('mail', 'mail_doorzetten_mislukt', ['itemId' => $m['id'], 'naam' => $m['naam'], 'campagneId' => $m['campagneId'] ?? '', 'tekst' => $u['fout']]);
             if ($u['concept'] && $u['id']) {
                 // The draft does exist at the service: remember that, so the user sees what is going on.
                 $m['status'] = 'doorgezet'; $m['updatedAt'] = time() * 1000; write_json(mail_pad($m['id']), $m);
@@ -296,6 +306,7 @@ switch ($action) {
         $m['doorgezetDoor'] = $_SESSION['user_name'] ?? current_user_slug();
         $m['updatedAt'] = time() * 1000;
         write_json(mail_pad($m['id']), $m);
+        campagne_log('mail', $u['ingepland'] ? 'mail_ingepland' : 'mail_doorgezet', ['itemId' => $m['id'], 'naam' => $m['naam'], 'campagneId' => $m['campagneId'] ?? '', 'tekst' => $pnaam, 'extra' => $u['ingepland'] ? ['datum' => $m['uitvoerDatum'] ?? '', 'tijd' => $m['uitvoerTijd'] ?? ''] : []]);
         respond(['mail' => $m, 'meldingen' => $u['meldingen']]);
         break;
     }

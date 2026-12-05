@@ -246,7 +246,7 @@ function bestandOpslaan(naam, tekst) {
   a.download = naam; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 async function exporteer(wat) {
-  const r = await post('mail_html_export', Object.assign(payload(), { doel: $('f-doel').value }));
+  const r = await post('mail_html_export', Object.assign(payload(), { doel: $('f-doel').value }), mail.id ? '&id=' + encodeURIComponent(mail.id) : '');
   if (!r.ok) { melding(r.data.error || 'Exporteren mislukt.', 'fout'); return; }
   if (wat === 'download') { bestandOpslaan(r.data.bestandsnaam, r.data.html); melding('HTML gedownload.', 'ok'); return; }
   try { await navigator.clipboard.writeText(r.data.html); melding('HTML gekopieerd naar het klembord.', 'ok'); }
@@ -479,7 +479,7 @@ async function opslaan(stil = false) {
 }
 async function testmail() {
   melding('Testmail wordt verstuurd…', 'info');
-  const r = await post('mail_testmail_versturen', payload());
+  const r = await post('mail_testmail_versturen', payload(), mail.id ? '&id=' + encodeURIComponent(mail.id) : '');
   melding(r.ok ? 'Testmail verstuurd naar ' + r.data.naar + '.' : (r.data.error || 'Versturen mislukt.'), r.ok ? 'ok' : 'fout');
 }
 async function doorzetten(inplannen) {

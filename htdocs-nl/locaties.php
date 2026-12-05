@@ -87,7 +87,10 @@ if (empty($_SESSION['user_id'])) {
 
     <div class="toolbar" style="margin-top:26px; margin-bottom:0;">
       <strong>Campagnes — Online</strong>
-      <button class="primary" onclick="openNieuweCampagne('online')">+ Nieuwe campagne (online)</button>
+      <span style="display:flex; gap:8px; flex-wrap:wrap;">
+        <?php if (heeft_rol(['admin', 'voorzitter', 'social_media_coordinator'])): ?><a class="btn-primary" href="campagnestatistieken.php">📊 Campagne statistieken</a><?php endif; ?>
+        <button class="primary" onclick="openNieuweCampagne('online')">+ Nieuwe campagne (online)</button>
+      </span>
     </div>
     <p style="color:var(--grey); font-size:12px; margin:4px 0 10px;">Social media, Laposta e.d. — goedkeuring door de Coördinator Social Media.</p>
     <table>

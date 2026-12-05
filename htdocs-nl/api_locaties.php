@@ -3,6 +3,7 @@ require __DIR__ . '/config.php';
 header('Content-Type: application/json; charset=utf-8');
 require_login();
 require_once __DIR__ . '/lib_opslag.php';
+require_once __DIR__ . '/lib_campagnelog.php';
 
 $action = $_GET['action'] ?? '';
 
@@ -459,6 +460,7 @@ switch ($action) {
             'createdBy' => current_user_slug(),
         ];
         write_json(campagne_path($id), $campagne);
+        if (($campagne['type'] ?? '') === 'online') campagne_log('campagne', 'campagne_aangemaakt', ['campagneId' => $id, 'itemId' => $id, 'naam' => $campagne['naam'], 'tekst' => $campagne['kanaal']]);
         notify_role($type === 'online' ? 'social_media_coordinator' : 'media_coordinator', 'Nieuwe campagne ter goedkeuring — ' . $campagne['naam'],
             ($_SESSION['user_name'] ?? current_user_slug()) . ' stelt de campagne "' . $campagne['naam'] . '" voor (' . $campagne['kanaal'] . ').',
             'locaties.php?tab=campagnes');
@@ -487,6 +489,7 @@ switch ($action) {
             $campagne['materialen'] = $nieuweMat;
         }
         write_json(campagne_path($id), $campagne);
+        if (($campagne['type'] ?? '') === 'online') campagne_log('campagne', 'campagne_gewijzigd', ['campagneId' => $id, 'itemId' => $id, 'naam' => $campagne['naam']], 600);
         respond(['campagne' => $campagne]);
         break;
     }
@@ -515,6 +518,7 @@ switch ($action) {
             'createdAt' => time() * 1000,
         ];
         write_json(campagne_path($id), $campagne);
+        if (($campagne['type'] ?? '') === 'online') campagne_log('campagne', 'campagne_deelnemer', ['campagneId' => $id, 'naam' => $campagne['naam']]);
         respond(['campagne' => $campagne], 201);
         break;
     }
@@ -529,6 +533,7 @@ switch ($action) {
         $campagne['goedgekeurdDoor'] = $_SESSION['user_name'] ?? current_user_slug();
         $campagne['goedgekeurdOp'] = time() * 1000;
         write_json(campagne_path($id), $campagne);
+        if (($campagne['type'] ?? '') === 'online') campagne_log('campagne', 'campagne_goedgekeurd', ['campagneId' => $id, 'naam' => $campagne['naam']]);
         if (!empty($campagne['createdBy'])) {
             notify([$campagne['createdBy']], 'Campagne goedgekeurd — ' . $campagne['naam'], 'Je voorgestelde campagne "' . $campagne['naam'] . '" is goedgekeurd.', 'locaties.php?tab=campagnes');
         }
@@ -546,6 +551,7 @@ switch ($action) {
         $campagne['status'] = 'afgewezen';
         $campagne['opmerkingVoorzitter'] = trim($in['opmerking'] ?? '');
         write_json(campagne_path($id), $campagne);
+        if (($campagne['type'] ?? '') === 'online') campagne_log('campagne', 'campagne_afgewezen', ['campagneId' => $id, 'naam' => $campagne['naam'], 'tekst' => $campagne['opmerkingVoorzitter']]);
         if (!empty($campagne['createdBy'])) {
             notify([$campagne['createdBy']], 'Campagne afgewezen — ' . $campagne['naam'], 'Je voorgestelde campagne "' . $campagne['naam'] . '" is afgewezen.' . ($campagne['opmerkingVoorzitter'] ? ("\nToelichting: " . $campagne['opmerkingVoorzitter']) : ''), 'locaties.php?tab=campagnes');
         }
