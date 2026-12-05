@@ -302,8 +302,10 @@ function bb_lichaam($dialect, $acc, $tekst, $titel, $mediaIds, $dt) {
     return $b;
 }
 function bb_post_maken($postId, $acc, $tekst, $titel, $mediaIds, $dt) {
-    $fouten = [];
+    $fouten = []; $geprobeerd = 0;
     foreach (bb_dialecten() as $dialect) {
+        if ($dialect === 'platform' && !$dt) continue;   // De platform-aanroepstijl kent (voor zover bekend) geen concept; zonder "delivery" zou de tool de post mogelijk meteen plaatsen. Daarom sturen we in die stijl nooit een concept.
+        $geprobeerd++;
         $body = bb_lichaam($dialect, $acc, $tekst, $titel, $mediaIds, $dt);
         $idem = 'ca-' . substr(sha1($postId . '|' . $acc . '|' . $dialect . '|' . ($dt ? $dt->getTimestamp() : 'concept') . '|' . md5($tekst)), 0, 40);
         [$st, $j, $f] = bb_aanroep('POST', '/posts/', $body, $idem);
@@ -317,6 +319,7 @@ function bb_post_maken($postId, $acc, $tekst, $titel, $mediaIds, $dt) {
         $fouten[] = $f;
         if (!in_array($st, [400, 422], true)) break;
     }
+    if (!$geprobeerd) return [null, 'Deze BrightBean-koppeling (API-platform) kent geen concepten; plan de post in met een uitvoerdatum, of kies in de koppeling de aanroepstijl Studio.'];
     return [null, count($fouten) > 1 ? $fouten[0] . ' (' . 'ook geprobeerd:' . ' ' . $fouten[1] . ')' : $fouten[0]];
 }
 function bb_post_intrekken($id) {

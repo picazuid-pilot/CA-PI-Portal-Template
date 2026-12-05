@@ -302,8 +302,10 @@ function bb_lichaam($dialect, $acc, $tekst, $titel, $mediaIds, $dt) {
     return $b;
 }
 function bb_post_maken($postId, $acc, $tekst, $titel, $mediaIds, $dt) {
-    $fouten = [];
+    $fouten = []; $geprobeerd = 0;
     foreach (bb_dialecten() as $dialect) {
+        if ($dialect === 'platform' && !$dt) continue;   // The platform request style has no known draft mode; without "delivery" the tool might publish at once, so we never send a draft in that style.
+        $geprobeerd++;
         $body = bb_lichaam($dialect, $acc, $tekst, $titel, $mediaIds, $dt);
         $idem = 'ca-' . substr(sha1($postId . '|' . $acc . '|' . $dialect . '|' . ($dt ? $dt->getTimestamp() : 'concept') . '|' . md5($tekst)), 0, 40);
         [$st, $j, $f] = bb_aanroep('POST', '/posts/', $body, $idem);
@@ -317,6 +319,7 @@ function bb_post_maken($postId, $acc, $tekst, $titel, $mediaIds, $dt) {
         $fouten[] = $f;
         if (!in_array($st, [400, 422], true)) break;
     }
+    if (!$geprobeerd) return [null, 'This BrightBean connection (API platform) has no drafts; schedule the post with a date instead, or choose the Studio request style in the connection settings.'];
     return [null, count($fouten) > 1 ? $fouten[0] . ' (' . 'also tried:' . ' ' . $fouten[1] . ')' : $fouten[0]];
 }
 function bb_post_intrekken($id) {
