@@ -181,7 +181,7 @@ function mail_logo_importeren($naam) {
     $data = false;
     if (function_exists('curl_init')) {
         $ch = curl_init($url);
-        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 40, CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3, CURLOPT_MAXFILESIZE => 6 * 1024 * 1024]);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => (int)($opties['timeout'] ?? 40), CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3, CURLOPT_MAXFILESIZE => 6 * 1024 * 1024]);
         $data = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         curl_close($ch);
@@ -429,7 +429,7 @@ function laposta_aanroep($methode, $pad, $params = []) {
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT => 40,
+        CURLOPT_TIMEOUT => (int)($opties['timeout'] ?? 40),
         CURLOPT_CONNECTTIMEOUT => 10,
         CURLOPT_USERPWD => $sleutel . ':',
         CURLOPT_HTTPHEADER => ['Accept: application/json'],
@@ -503,12 +503,13 @@ function mail_sleutel_in_config($p) { $c = mail_sleutel_const($p); return $c && 
 function mail_gekoppeld($p) { return mail_sleutel($p) !== ''; }
 
 /** Gewone JSON-aanroep (Mailchimp, Brevo). @return array [httpStatus, json|null, foutTekst|null] */
-function mail_http($naam, $methode, $url, $headers, $userpwd, $params) {
+function mail_http($naam, $methode, $url, $headers, $userpwd, $params, $opties = []) {
     if (!function_exists('curl_init')) return [0, null, 'cURL is missing on this server; the connection cannot work.'];
     $h = array_merge(['Accept: application/json'], $headers);
-    $opt = [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 40, CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_CUSTOMREQUEST => $methode];
+    $opt = [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => (int)($opties['timeout'] ?? 40), CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_CUSTOMREQUEST => $methode];
     if ($userpwd !== null) $opt[CURLOPT_USERPWD] = $userpwd;
-    if ($params !== null) { $opt[CURLOPT_POSTFIELDS] = json_encode($params, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); $h[] = 'Content-Type: application/json'; }
+    if (!empty($opties['multipart'])) { $opt[CURLOPT_POSTFIELDS] = $opties['multipart']; $h[] = 'Expect:'; }
+    elseif ($params !== null) { $opt[CURLOPT_POSTFIELDS] = json_encode($params, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); $h[] = 'Content-Type: application/json'; }
     $opt[CURLOPT_HTTPHEADER] = $h;
     $ch = curl_init($url);
     curl_setopt_array($ch, $opt);
@@ -518,12 +519,13 @@ function mail_http($naam, $methode, $url, $headers, $userpwd, $params) {
     curl_close($ch);
     if ($body === false) return [0, null, sprintf('No connection with %s', $naam) . ($cerr ? ' (' . $cerr . ')' : '') . '.'];
     $json = json_decode($body, true);
-    if ($status >= 400) {
+    if ($status >= 300) {
         $msg = null;
         if (is_array($json)) {
             $msg = $json['detail'] ?? $json['message'] ?? $json['title'] ?? null;
             if (!empty($json['errors'][0]['message'])) $msg = ($msg ? $msg . ' ' : '') . $json['errors'][0]['message'];
             if (!is_string($msg)) $msg = null;
+            if ($msg !== null) $msg = mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $msg)), 0, 300);
         }
         if ($status === 401 || $status === 403) $msg = sprintf('The %s API key is not accepted.', $naam);
         if ($status === 429) $msg = sprintf('%s says: too many requests, try again in a minute.', $naam);

@@ -90,6 +90,7 @@ if (empty($_SESSION['user_id'])) {
       <span style="display:flex; gap:8px; flex-wrap:wrap;">
         <?php if (heeft_rol(['admin', 'voorzitter', 'media_coordinator', 'social_media_coordinator'])): ?>
         <a class="primary" style="padding:8px 14px; border-radius:6px; text-decoration:none; background:var(--primary); color:#fff;" href="mail_builder.php">✉ Build email</a>
+        <a class="primary" style="padding:8px 14px; border-radius:6px; text-decoration:none; background:var(--primary); color:#fff;" href="social_planner.php">📣 Social planner</a>
         <?php endif; ?>
         <button class="primary" onclick="openNieuweCampagne('online')">+ New campaign (online)</button>
       </span>
@@ -102,12 +103,21 @@ if (empty($_SESSION['user_id'])) {
 
     <?php if (heeft_rol(['admin', 'voorzitter', 'media_coordinator', 'social_media_coordinator'])): ?>
     <div class="toolbar" style="margin-top:26px; margin-bottom:0;">
-      <strong>Email campaigns (Laposta)</strong>
+      <strong>Email campaigns</strong>
     </div>
-    <p style="color:var(--grey); font-size:12px; margin:4px 0 10px;">Built with the email builder. The send date automatically appears in the shared agenda.</p>
+    <p style="color:var(--grey); font-size:12px; margin:4px 0 10px;">Built with the email builder (sent via Laposta, Mailchimp, Brevo or as an HTML export). The send date automatically appears in the shared agenda.</p>
     <table>
       <thead><tr><th>Email</th><th>Subject</th><th>Send time</th><th>Status</th><th></th></tr></thead>
       <tbody id="mails-body"><tr><td colspan="5">Loading…</td></tr></tbody>
+    </table>
+
+    <div class="toolbar" style="margin-top:26px; margin-bottom:0;">
+      <strong>Social posts</strong>
+    </div>
+    <p style="color:var(--grey); font-size:12px; margin:4px 0 10px;">Made with the social planner (photos and video for several networks at once). Posts with a date automatically appear in the shared agenda.</p>
+    <table>
+      <thead><tr><th>Post</th><th>Networks</th><th>Date</th><th>Status</th><th></th></tr></thead>
+      <tbody id="social-body"><tr><td colspan="5">Loading…</td></tr></tbody>
     </table>
     <?php endif; ?>
   </div>
@@ -710,6 +720,7 @@ async function laadCampagnes() {
   document.getElementById('campagnes-body-fysiek').innerHTML = data.campagnes.filter(c => (c.type || 'fysiek') === 'fysiek').map(c => renderRij(c, magFysiekGoedkeuren)).join('') || '<tr><td colspan="5">No campaigns yet.</td></tr>';
   document.getElementById('campagnes-body-online').innerHTML = data.campagnes.filter(c => c.type === 'online').map(c => renderRij(c, magOnlineGoedkeuren)).join('') || '<tr><td colspan="5">No campaigns yet.</td></tr>';
   laadMails();
+  laadSocial();
 }
 
 async function laadMails() {
@@ -725,6 +736,21 @@ async function laadMails() {
       <td>${m.uitvoerDatum ? escapeHtml(m.uitvoerDatum + ' ' + (m.uitvoerTijd || '')) : '—'}</td>
       <td>${escapeHtml((statusTekst[m.status] || m.status) + (m.status === 'doorgezet' ? (m.externNaam || '') : ''))}</td>
       <td><a href="mail_builder.php?id=${encodeURIComponent(m.id)}">${m.status === 'ingepland' || m.status === 'verzonden' ? 'View' : 'Open'}</a></td></tr>`).join('') || '<tr><td colspan="5">No email campaigns yet. Click “Build email”.</td></tr>';
+  } catch (e) { body.innerHTML = '<tr><td colspan="5">Loading failed.</td></tr>'; }
+}
+
+async function laadSocial() {
+  const body = document.getElementById('social-body');
+  if (!body) return;
+  try {
+    const res = await fetch('api_social_planner.php?action=social_list', { cache: 'no-store', credentials: 'same-origin' });
+    const data = await res.json();
+    if (!res.ok) { body.innerHTML = '<tr><td colspan="5">' + escapeHtml(data.error || 'Loading failed') + '</td></tr>'; return; }
+    body.innerHTML = data.posts.map(p => `<tr>
+      <td><strong>${escapeHtml(p.naam)}</strong></td><td>${escapeHtml((p.netwerken || []).join(', ') || '—')}</td>
+      <td>${p.uitvoerDatum ? escapeHtml(p.uitvoerDatum + ' ' + (p.uitvoerTijd || '')) : '—'}</td>
+      <td>${escapeHtml(p.statusTekst)}</td>
+      <td><a href="social_planner.php?id=${encodeURIComponent(p.id)}">${['concept'].includes(p.status) ? 'Open' : 'View'}</a></td></tr>`).join('') || '<tr><td colspan="5">No social posts yet. Click “Social planner”.</td></tr>';
   } catch (e) { body.innerHTML = '<tr><td colspan="5">Loading failed.</td></tr>'; }
 }
 

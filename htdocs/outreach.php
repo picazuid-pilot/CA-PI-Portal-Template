@@ -921,9 +921,9 @@ async function laadKleuren() {
   kleurenData = data.kleuren;
 }
 
-const typeLabel = { mailcampagne: 'Email campaign', reservering: 'Reservation', voorlichting: 'Outreach', evenement: 'Event', district_vergadering: 'District meeting', area_vergadering: 'Area meeting', overig: 'Other' };
+const typeLabel = { socialpost: 'Social post', mailcampagne: 'Email campaign', reservering: 'Reservation', voorlichting: 'Outreach', evenement: 'Event', district_vergadering: 'District meeting', area_vergadering: 'Area meeting', overig: 'Other' };
 const typeKleurSleutel = { voorlichting: 'voorlichting_event', district_vergadering: 'district_vergadering', area_vergadering: 'area_vergadering' };
-function kleurVoorItem(item) { if (item.type === 'reservering') return '#7a5cc7'; if (item.type === 'mailcampagne') return '#d9822b'; return kleurenData[typeKleurSleutel[item.type]] || '#9aa3a0'; }
+function kleurVoorItem(item) { if (item.type === 'reservering') return '#7a5cc7'; if (item.type === 'mailcampagne') return '#d9822b'; if (item.type === 'socialpost') return '#0f8b8d'; return kleurenData[typeKleurSleutel[item.type]] || '#9aa3a0'; }
 
 async function laadAgenda() {
   if (!Object.keys(kleurenData).length) await laadKleuren();
@@ -958,7 +958,7 @@ function renderAgendaLijst() {
         ${betrokkenen.length ? `<span style="font-size:12px; color:var(--grey);">With: ${betrokkenen.map(b => escapeHtml(b.naam || b)).join(', ')}</span>` : ''}
       </div>
       <div style="white-space:nowrap;">
-        ${item.alleenLezen ? (item.type === 'mailcampagne' ? `<a class="secondary" style="padding:6px 12px; border-radius:6px; text-decoration:none;" href="mail_builder.php?id=${encodeURIComponent(item.mailId)}">Open</a>` : `<button class="secondary" onclick="toonView('reserveren')">Manage</button>`) : `${!item.voorlichtingId ? `<button class="secondary" onclick="openAgendaForm(${escapeHtml(JSON.stringify(item))})">Edit</button> ` : ''}
+        ${item.alleenLezen ? (item.type === 'socialpost' ? `<a class="secondary" style="padding:6px 12px; border-radius:6px; text-decoration:none;" href="social_planner.php?id=${encodeURIComponent(item.socialId)}">Open</a>` : item.type === 'mailcampagne' ? `<a class="secondary" style="padding:6px 12px; border-radius:6px; text-decoration:none;" href="mail_builder.php?id=${encodeURIComponent(item.mailId)}">Open</a>` : `<button class="secondary" onclick="toonView('reserveren')">Manage</button>`) : `${!item.voorlichtingId ? `<button class="secondary" onclick="openAgendaForm(${escapeHtml(JSON.stringify(item))})">Edit</button> ` : ''}
         <button class="secondary" onclick="agendaVerwijderen('${item.id}')">✕</button>`}
       </div>
     </div>`;

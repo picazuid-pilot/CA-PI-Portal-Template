@@ -2,6 +2,7 @@
 require __DIR__ . '/config.php';
 require_once __DIR__ . '/lib_reserveringen.php';
 require_once __DIR__ . '/lib_mail.php';
+require_once __DIR__ . '/lib_social.php';
 header('Content-Type: application/json; charset=utf-8');
 
 $action = $_GET['action'] ?? '';
@@ -408,6 +409,18 @@ switch ($action) {
                 'omschrijving' => 'Onderwerp: ' . ($mc['onderwerp'] ?? '') . ' — ' . ($st === 'ingepland' ? 'ingepland in ' . mail_extern_naam($mc) : ($st === 'verzonden' ? 'verzonden' : ($st === 'doorgezet' ? 'concept in ' . mail_extern_naam($mc) : 'concept (nog niet doorgezet)'))),
                 'voorlichtingId' => null, 'betrokkenen' => [], 'alleenLezen' => true, 'mailId' => $mc['id'],
                 'createdBy' => $mc['createdByNaam'] ?? '', 'createdAt' => $mc['createdAt'] ?? 0,
+            ];
+        }
+        // Social posts met een uitvoerdatum staan als alleen-lezen punt in de agenda (de datum wijzig je in de social planner).
+        foreach (social_alle() as $sp) {
+            if (($sp['uitvoerDatum'] ?? '') === '' || ($sp['status'] ?? '') === 'ingetrokken') continue;
+            $nets = implode(', ', social_netwerknamen($sp));
+            $out[] = [
+                'id' => 'social-' . $sp['id'], 'titel' => '📣 Social: ' . ($sp['naam'] ?? ''),
+                'type' => 'socialpost', 'datum' => $sp['uitvoerDatum'], 'tijd' => $sp['uitvoerTijd'] ?? '', 'locatie' => '',
+                'omschrijving' => social_status_tekst($sp) . ($nets !== '' ? ' — ' . $nets : ''),
+                'voorlichtingId' => null, 'betrokkenen' => [], 'alleenLezen' => true, 'socialId' => $sp['id'],
+                'createdBy' => $sp['createdByNaam'] ?? '', 'createdAt' => $sp['createdAt'] ?? 0,
             ];
         }
         usort($out, fn($a, $b) => strcmp(($a['datum'] ?? '') . ($a['tijd'] ?? ''), ($b['datum'] ?? '') . ($b['tijd'] ?? '')));

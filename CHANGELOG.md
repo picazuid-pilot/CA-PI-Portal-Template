@@ -4,6 +4,23 @@ Highlights of the PI Work Portal template, newest first. Everything below is in 
 
 ## December 2026
 
+### 📣 Social planner — video and several networks at once
+
+**Campaigns → Online → Social planner**: prepare one post for several networks at once, with photos and video, and plan it in the shared calendar.
+
+- **One post, many networks:** pick the accounts (Facebook, Instagram, LinkedIn, X, Threads, Bluesky, Mastodon, TikTok, YouTube, Pinterest, Google Business Profile), write one text and optionally a separate text per network. A live check per network warns about text length, missing photo/video (Instagram, TikTok, YouTube, Pinterest) and a missing YouTube title before anything is sent.
+- **Photos and video:** upload JPG, PNG, GIF, WebP, MP4, MOV or WebM with preview and reordering (up to 10 files per post). The real size limit is that of your hosting and is shown on screen. Files are recognised by their content, stored on your own server and only visible to logged-in coordinators.
+- **Pick your tool** (IT sets it once under *Connection*, or `SOCIAL_PROVIDER` in `district.php`):
+  | Option | What it does |
+  |---|---|
+  | **Manual** | No connection: the planner keeps the plan and the calendar entry; you post yourself (copy the text per network) and mark it as posted. |
+  | **BrightBean Studio** | Open source, self-hostable (or hosted): uploads the media and creates one post per account, as a draft or scheduled, through its REST API. |
+  | **Postiz** | Open source (cloud or self-hosted): uploads the media and creates a draft or scheduled post per channel through its public API. |
+- **Partly failed? Try again:** per account you see what worked; "Try again" only repeats the accounts that failed, so nothing is posted twice. A pushed post can be withdrawn again.
+- **Calendar:** posts with a date appear in the shared calendar (read-only); withdrawn posts disappear.
+- **Safe by design:** API keys are stored on the server only and are never shown again; only the permanent IT admin can set them. The tool's address must be `https` and may not point to an internal network; pushing the same post twice at once is blocked; the total size of the media is capped.
+- **Status:** built against the public API descriptions of BrightBean Studio and Postiz and tested against mock servers only. BrightBean documents two API styles (self-hosted and hosted); the planner tries both automatically. Try your own account once with a draft before relying on scheduling. The tool itself does the publishing, so each network still has to be connected there (and approved by that network), and BrightBean or Postiz needs its own server or hosted plan: it does not run on the PHP hosting of the portal.
+
 ### ✉ Email builder — build, export or send
 
 A Laposta-style block editor inside **Campaigns → Online → Build email**, so a district can design newsletters without leaving the portal.
@@ -50,4 +67,4 @@ A Laposta-style block editor inside **Campaigns → Online → Build email**, so
 
 ## Upgrading
 
-Copy the changed files over your installation via FTP (show hidden files so `.htaccess` goes along) and keep your own `district.php` and `data/`. New optional settings are documented in `district.php` (`MAIL_PROVIDER`, `MAILCHIMP_API_KEY`, `BREVO_API_KEY`, `MAIL_TIMEZONE`).
+Copy the changed files over your installation via FTP (show hidden files so `.htaccess` goes along) and keep your own `district.php` and `data/`. New optional settings are documented in `district.php` (`MAIL_PROVIDER`, `MAILCHIMP_API_KEY`, `BREVO_API_KEY`, `MAIL_TIMEZONE`, `SOCIAL_PROVIDER`, `BRIGHTBEAN_URL`, `BRIGHTBEAN_API_KEY`, `POSTIZ_URL`, `POSTIZ_API_KEY`, `SOCIAL_TIMEZONE`, `SOCIAL_MEDIA_MAX_MB`, `SOCIAL_MEDIA_TOTAL_MB`).

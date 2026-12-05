@@ -4,6 +4,23 @@ De belangrijkste updates van het PI Werkportaal-sjabloon, nieuwste bovenaan. All
 
 ## December 2026
 
+### 📣 Social planner: video en meerdere netwerken tegelijk
+
+**Campagnes → Online → Social plannen**: bereid één post voor meerdere netwerken tegelijk voor, met foto's en video, en plan hem in de Gezamenlijke agenda.
+
+- **Eén post, meerdere netwerken:** kies de accounts (Facebook, Instagram, LinkedIn, X, Threads, Bluesky, Mastodon, TikTok, YouTube, Pinterest, Google Bedrijfsprofiel), schrijf één tekst en eventueel een eigen tekst per netwerk. Een controle per netwerk waarschuwt vooraf voor te lange tekst, ontbrekende foto of video (Instagram, TikTok, YouTube, Pinterest) en een ontbrekende YouTube-titel.
+- **Foto's en video:** upload JPG, PNG, GIF, WebP, MP4, MOV of WebM met voorbeeld en volgorde (maximaal 10 bestanden per post). De echte maximumgrootte is die van je hosting en staat op het scherm. Bestanden worden herkend aan hun inhoud, staan op je eigen server en zijn alleen zichtbaar voor ingelogde coördinatoren.
+- **Kies je tool** (IT stelt het eenmalig in onder *Koppeling*, of via `SOCIAL_PROVIDER` in `district.php`):
+  | Optie | Wat het doet |
+  |---|---|
+  | **Handmatig** | Geen koppeling: de planner onthoudt het plan en het agendapunt; jij plaatst zelf (kopieer de tekst per netwerk) en markeert de post als geplaatst. |
+  | **BrightBean Studio** | Open source, zelf te hosten (of gehost): uploadt de media en maakt per account een post, als concept of ingepland, via de REST-API. |
+  | **Postiz** | Open source (cloud of zelf gehost): uploadt de media en maakt per kanaal een concept of ingeplande post via de publieke API. |
+- **Deels mislukt? Opnieuw proberen:** per account zie je wat gelukt is; "Opnieuw proberen" herhaalt alleen de mislukte accounts, zodat niets dubbel wordt geplaatst. Een doorgezette post kun je ook weer intrekken.
+- **Agenda:** posts met een datum staan als alleen-lezen punt in de Gezamenlijke agenda; ingetrokken posts verdwijnen.
+- **Veilig opgezet:** API-sleutels staan alleen op de server en zijn daarna nooit meer zichtbaar; alleen de vaste IT-beheerder kan ze instellen. Het adres van de tool moet `https` zijn en mag niet naar een intern netwerk verwijzen; dezelfde post tegelijk twee keer doorzetten wordt geblokkeerd; de totale grootte van de media is begrensd.
+- **Status:** gebouwd naar de publieke API-beschrijvingen van BrightBean Studio en Postiz en alleen getest tegen nagebootste servers. BrightBean beschrijft twee aanroepstijlen (zelf gehost en gehost); de planner probeert ze automatisch. Probeer je eigen account eerst met een concept voordat je op het inplannen vertrouwt. De tool zelf doet het plaatsen, dus elk netwerk moet daar nog gekoppeld (en door dat netwerk goedgekeurd) worden, en BrightBean of Postiz heeft een eigen server of gehost abonnement nodig: het draait niet op de PHP-hosting van het portaal.
+
 ### ✉ E-mailbouwer: bouwen, exporteren of versturen
 
 Een blokkeneditor in de stijl van Laposta onder **Campagnes → Online → E-mail bouwen**, zodat een district nieuwsbrieven kan maken zonder het portaal te verlaten.
@@ -50,4 +67,4 @@ Een blokkeneditor in de stijl van Laposta onder **Campagnes → Online → E-mai
 
 ## Bijwerken
 
-Kopieer de gewijzigde bestanden via FTP over je installatie (toon verborgen bestanden zodat `.htaccess` meegaat) en houd je eigen `district.php` en `data/`. Nieuwe optionele instellingen staan toegelicht in `district.php` (`MAIL_PROVIDER`, `MAILCHIMP_API_KEY`, `BREVO_API_KEY`, `MAIL_TIMEZONE`).
+Kopieer de gewijzigde bestanden via FTP over je installatie (toon verborgen bestanden zodat `.htaccess` meegaat) en houd je eigen `district.php` en `data/`. Nieuwe optionele instellingen staan toegelicht in `district.php` (`MAIL_PROVIDER`, `MAILCHIMP_API_KEY`, `BREVO_API_KEY`, `MAIL_TIMEZONE`, `SOCIAL_PROVIDER`, `BRIGHTBEAN_URL`, `BRIGHTBEAN_API_KEY`, `POSTIZ_URL`, `POSTIZ_API_KEY`, `SOCIAL_TIMEZONE`, `SOCIAL_MEDIA_MAX_MB`, `SOCIAL_MEDIA_TOTAL_MB`).

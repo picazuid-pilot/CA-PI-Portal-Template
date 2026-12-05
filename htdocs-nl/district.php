@@ -206,3 +206,22 @@ const ROLES = [
 // worden ingevuld; wil je ze liever hier vastleggen:
 // define('MAILCHIMP_API_KEY', '...-us21');
 // define('BREVO_API_KEY', '...');
+
+// ---- Social planner (Campagnes → Online → Social plannen) ------------------
+// Welke tool de posts plaatst: 'handmatig' (standaard; geen koppeling, je
+// plaatst zelf en de planner houdt het plan en de agenda bij), 'brightbean'
+// (BrightBean Studio) of 'postiz'. IT kiest dit ook in de planner
+// ("Koppeling"); een keuze daar gaat voor op deze regel.
+// define('SOCIAL_PROVIDER', 'handmatig');
+// Adres en API-sleutel van de tool vul je bij voorkeur in de planner in (de
+// sleutel wordt alleen op de server bewaard en is nooit meer zichtbaar);
+// wil je ze liever hier vastleggen:
+// define('BRIGHTBEAN_URL', 'https://brightbean.jouw-domein.nl');   // zonder /api/v1
+// define('BRIGHTBEAN_API_KEY', '...');
+// define('POSTIZ_URL', 'https://api.postiz.com/public/v1');        // eindigt op /public/v1
+// define('POSTIZ_API_KEY', '...');
+// Tijdzone van de uitvoertijd van posts (standaard gelijk aan MAIL_TIMEZONE):
+// define('SOCIAL_TIMEZONE', 'Europe/Amsterdam');
+// Grenzen voor foto's en video (de grens van je hosting blijft ook gelden):
+// define('SOCIAL_MEDIA_MAX_MB', 200);     // per bestand
+// define('SOCIAL_MEDIA_TOTAL_MB', 2000);  // alle social-bestanden samen
