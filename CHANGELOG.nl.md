@@ -4,6 +4,12 @@ De belangrijkste updates van het PI Werkportaal-sjabloon, nieuwste bovenaan. All
 
 ## December 2026
 
+### 🔒 E-mailbouwer en social planner: wie mag ze gebruiken
+
+Alleen de **voorzitter**, **IT** en de **PI Coördinator Social Media** kunnen de e-mailbouwer en de social planner gebruiken. De PI Media Coördinator houdt de fysieke campagnes (goedkeuren en bewerken), maar ziet de knoppen *E-mail bouwen* en *Social plannen* en de tabellen *E-mailcampagnes* en *Social posts* niet meer, en de pagina's en de API weigeren toegang. De koppelingen instellen (Laposta, Mailchimp, Brevo, BrightBean, Postiz) blijft alleen voor IT.
+
+Opgelost in de Engelse versie: deze twee tools zochten naar de Nederlandse rolsleutel `voorzitter` in plaats van `chair`, waardoor de voorzitter geen toegang had.
+
 ### 📣 Social planner: video en meerdere netwerken tegelijk
 
 **Campagnes → Online → Social plannen**: bereid één post voor meerdere netwerken tegelijk voor, met foto's en video, en plan hem in de Gezamenlijke agenda.

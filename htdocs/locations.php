@@ -88,7 +88,7 @@ if (empty($_SESSION['user_id'])) {
     <div class="toolbar" style="margin-top:26px; margin-bottom:0;">
       <strong>Campaigns — Online</strong>
       <span style="display:flex; gap:8px; flex-wrap:wrap;">
-        <?php if (heeft_rol(['admin', 'voorzitter', 'media_coordinator', 'social_media_coordinator'])): ?>
+        <?php if (heeft_rol(['admin', 'chair', 'social_media_coordinator'])): ?>
         <a class="primary" style="padding:8px 14px; border-radius:6px; text-decoration:none; background:var(--primary); color:#fff;" href="mail_builder.php">✉ Build email</a>
         <a class="primary" style="padding:8px 14px; border-radius:6px; text-decoration:none; background:var(--primary); color:#fff;" href="social_planner.php">📣 Social planner</a>
         <?php endif; ?>
@@ -101,7 +101,7 @@ if (empty($_SESSION['user_id'])) {
       <tbody id="campagnes-body-online"><tr><td colspan="5">Loading…</td></tr></tbody>
     </table>
 
-    <?php if (heeft_rol(['admin', 'voorzitter', 'media_coordinator', 'social_media_coordinator'])): ?>
+    <?php if (heeft_rol(['admin', 'chair', 'social_media_coordinator'])): ?>
     <div class="toolbar" style="margin-top:26px; margin-bottom:0;">
       <strong>Email campaigns</strong>
     </div>

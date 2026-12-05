@@ -8,7 +8,7 @@ $action = $_GET['action'] ?? '';
 
 function social_mag_bouwen() { return heeft_rol(SOCIAL_ROLLEN); }
 function social_mag_instellen() { return heeft_vaste_it(); }
-function social_eis_bouwen() { if (!social_mag_bouwen()) respond(['error' => 'Only the coordinators, the chair and IT may plan social posts.'], 403); }
+function social_eis_bouwen() { if (!social_mag_bouwen()) respond(['error' => 'Only the PI Social Media Coordinator, the chair and IT may plan social posts.'], 403); }
 function social_eis_instellen() { if (!social_mag_instellen()) respond(['error' => 'Only IT may set up the connection.'], 403); }
 
 function social_instellingen_lees() {
@@ -157,7 +157,7 @@ switch ($action) {
         break;
     }
 
-    // Show or download a media file (logged-in coordinators only; supports "Range" so video can seek)
+    // Show or download a media file (only for those allowed to plan social posts; supports "Range" so video can seek)
     case 'social_media_download': {
         social_eis_bouwen();
         $rec = social_media_lees($_GET['id'] ?? '');

@@ -8,7 +8,7 @@ $action = $_GET['action'] ?? '';
 
 function social_mag_bouwen() { return heeft_rol(SOCIAL_ROLLEN); }
 function social_mag_instellen() { return heeft_vaste_it(); }
-function social_eis_bouwen() { if (!social_mag_bouwen()) respond(['error' => 'Alleen de coördinatoren, de voorzitter en IT mogen social posts plannen.'], 403); }
+function social_eis_bouwen() { if (!social_mag_bouwen()) respond(['error' => 'Alleen de PI Coördinator Social Media, de voorzitter en IT mogen social posts plannen.'], 403); }
 function social_eis_instellen() { if (!social_mag_instellen()) respond(['error' => 'Alleen IT mag de koppeling instellen.'], 403); }
 
 function social_instellingen_lees() {
@@ -157,7 +157,7 @@ switch ($action) {
         break;
     }
 
-    // Mediabestand tonen of downloaden (alleen voor ingelogde coördinatoren; ondersteunt "Range" zodat video kan spoelen)
+    // Mediabestand tonen of downloaden (alleen voor wie social posts mag plannen; ondersteunt "Range" zodat video kan spoelen)
     case 'social_media_download': {
         social_eis_bouwen();
         $rec = social_media_lees($_GET['id'] ?? '');

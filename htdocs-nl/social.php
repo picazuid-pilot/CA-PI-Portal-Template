@@ -4,9 +4,9 @@ if (empty($_SESSION['user_id'])) {
     header('Location: login.php');
     exit;
 }
-if (!heeft_rol(['admin', 'voorzitter', 'media_coordinator', 'social_media_coordinator'])) {
+if (!heeft_rol(['admin', 'voorzitter', 'social_media_coordinator'])) {
     http_response_code(403);
-    echo 'Alleen de coördinatoren, de voorzitter en IT mogen social posts plannen.';
+    echo 'Alleen de PI Coördinator Social Media, de voorzitter en IT mogen social posts plannen.';
     exit;
 }
 $magInstellen = heeft_vaste_it();

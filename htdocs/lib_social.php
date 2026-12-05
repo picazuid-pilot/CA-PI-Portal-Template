@@ -8,7 +8,7 @@
 
 require_once __DIR__ . '/lib_mail.php';   // mail_http(), mail_tekst(), mail_een_regel()
 
-const SOCIAL_ROLLEN = ['admin', 'voorzitter', 'media_coordinator', 'social_media_coordinator'];
+const SOCIAL_ROLLEN = ['admin', 'chair', 'social_media_coordinator'];
 const SOCIAL_MAX_MEDIA = 10;
 const SOCIAL_NETWERKEN = [
     'facebook'       => ['naam' => 'Facebook', 'max' => 63206, 'media' => 'optioneel'],

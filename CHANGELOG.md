@@ -4,6 +4,12 @@ Highlights of the PI Work Portal template, newest first. Everything below is in 
 
 ## December 2026
 
+### 🔒 Email builder and social planner: who may use them
+
+Only the **chair**, **IT** and the **PI Social Media Coordinator** can use the email builder and the social planner. The PI Media Coordinator keeps the physical campaigns (approving and editing) but no longer sees the *Build email* and *Social planner* buttons or the *Email campaigns* and *Social posts* tables, and the pages and the API refuse access. Setting up the connections (Laposta, Mailchimp, Brevo, BrightBean, Postiz) stays with IT only.
+
+Fixed in the English version: these two tools looked for the Dutch role key `voorzitter` instead of `chair`, so the chair had no access.
+
 ### 📣 Social planner — video and several networks at once
 
 **Campaigns → Online → Social planner**: prepare one post for several networks at once, with photos and video, and plan it in the shared calendar.

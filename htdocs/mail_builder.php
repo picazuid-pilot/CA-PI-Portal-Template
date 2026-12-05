@@ -4,9 +4,9 @@ if (empty($_SESSION['user_id'])) {
     header('Location: login.php');
     exit;
 }
-if (!heeft_rol(['admin', 'voorzitter', 'media_coordinator', 'social_media_coordinator'])) {
+if (!heeft_rol(['admin', 'chair', 'social_media_coordinator'])) {
     http_response_code(403);
-    echo 'Only the coordinators, the chair and IT may build email campaigns.';
+    echo 'Only the PI Social Media Coordinator, the chair and IT may build email campaigns.';
     exit;
 }
 $magInstellen = heeft_vaste_it();

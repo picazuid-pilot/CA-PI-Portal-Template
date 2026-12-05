@@ -5,11 +5,11 @@ require_login();
 require_once __DIR__ . '/lib_mail.php';
 
 $action = $_GET['action'] ?? '';
-const MAIL_BOUW_ROLLEN = ['admin', 'voorzitter', 'media_coordinator', 'social_media_coordinator'];
+const MAIL_BOUW_ROLLEN = ['admin', 'voorzitter', 'social_media_coordinator'];
 
 function mail_mag_bouwen() { return heeft_rol(MAIL_BOUW_ROLLEN); }
 function mail_mag_instellen() { return heeft_vaste_it(); }
-function mail_eis_bouwen() { if (!mail_mag_bouwen()) respond(['error' => 'Alleen de coördinatoren, de voorzitter en IT mogen e-mailcampagnes bouwen.'], 403); }
+function mail_eis_bouwen() { if (!mail_mag_bouwen()) respond(['error' => 'Alleen de PI Coördinator Social Media, de voorzitter en IT mogen e-mailcampagnes bouwen.'], 403); }
 function mail_eis_instellen() { if (!mail_mag_instellen()) respond(['error' => 'Alleen IT mag de e-mailkoppeling instellen.'], 403); }
 
 function mail_instellingen_lees() {
