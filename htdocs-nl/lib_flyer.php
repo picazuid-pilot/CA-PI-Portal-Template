@@ -191,12 +191,26 @@ function pixabay_afbeelding($id) {
 
 // ---- Gastlinks --------------------------------------------------------------------------------------------------------
 // Gastlinks: mensen buiten het comité kunnen de flyer-editor gebruiken zonder account. De link bevat een geheim (128 bits, willekeurig); op de server staat alleen de hash ervan, dus een lek van data/ geeft geen werkende links. Een gast kan niets anders dan logo's en Pixabay-afbeeldingen ophalen; het ontwerp blijft in de browser van de gast.
-// Wie gastlinks mag beheren (aanmaken, intrekken, verwijderen): IT, de voorzitter, de Media Coördinator en de PI Coördinator Social Media.
+// Wie wat mag: elk lid met een eigen account (dus ook elke PI liaison) maakt gastlinks en beheert de eigen links; IT, de voorzitter, de Media Coördinator en de PI Coördinator Social Media zien en beheren alle links en kiezen de geldigheid zelf.
 const FLYER_GAST_BEHEER = ['admin', 'voorzitter', 'media_coordinator', 'social_media_coordinator'];
 // De enige acties die met een gastlink werken; alles hierbuiten geeft 403.
 const FLYER_GAST_ACTIES = ['logos', 'logo_importeren', 'pixabay_status', 'pixabay_zoeken', 'pixabay_importeren'];
-const FLYER_GAST_MAX = 25;
+// Grenzen: samen maximaal FLYER_GAST_MAX actieve links, per lid zonder beheerrol maximaal FLYER_GAST_MAX_EIGEN actieve links, en zij kiezen uit FLYER_GAST_DAGEN_EIGEN dagen. Verlopen of ingetrokken links blijven nog FLYER_GAST_BEWAAR_DAGEN dagen in de lijst staan.
+const FLYER_GAST_MAX = 100;
+const FLYER_GAST_MAX_EIGEN = 10;
+const FLYER_GAST_DAGEN_EIGEN = [7, 30, 90];
+const FLYER_GAST_BEWAAR_DAGEN = 180;
+// Beheerder: ziet en beheert de links van iedereen en kiest zelf de geldigheid (ook 1 jaar of onbeperkt).
 function flyer_gast_mag_beheren() { return heeft_rol(FLYER_GAST_BEHEER); }
+// Mag een gastlink maken: elk ingelogd lid met een bestaand account, niet het demo-account. Een verwijderd account met een nog lopende sessie telt dus niet mee.
+function flyer_gast_mag_aanmaken() {
+    $uid = (string)($_SESSION['user_id'] ?? '');
+    if ($uid === '' || is_demo_gebruiker()) return false;
+    foreach (read_json(DATA_DIR . '/users.json', []) as $u) {
+        if (is_array($u) && ($u['id'] ?? null) === $uid) return true;
+    }
+    return false;
+}
 function flyer_gasten_pad() { return DATA_DIR . '/flyer_gasten.json'; }
 function flyer_gast_hash($token) { return hash('sha256', (string)$token); }
 function flyer_gast_token_ok($t) { return is_string($t) && preg_match('/^[0-9a-f]{32}$/', $t) === 1; }
@@ -254,8 +268,14 @@ function flyer_gast_publiek($r) {
             'verlooptOp' => !empty($r['verlooptOp']) ? (int)$r['verlooptOp'] : null, 'laatst' => !empty($r['laatst']) ? (int)$r['laatst'] : null,
             'aantal' => (int)($r['aantal'] ?? 0), 'status' => flyer_gast_status($r), 'ingetrokkenDoor' => (string)($r['ingetrokkenDoor'] ?? '')];
 }
-function flyer_gast_lijst() {
+// Eigen links: de eigenaar is het account (doorId, nooit in de uitvoer). Links zonder doorId (van vóór deze regel) zijn alleen voor beheerders.
+function flyer_gast_eigen($r) {
+    $uid = (string)($_SESSION['user_id'] ?? '');
+    return $uid !== '' && is_array($r) && ($r['doorId'] ?? '') === $uid;
+}
+function flyer_gast_lijst($alles = false) {
     $lijst = array_values(array_filter(read_json(flyer_gasten_pad(), []), 'is_array'));
+    if (!$alles) $lijst = array_values(array_filter($lijst, 'flyer_gast_eigen'));
     usort($lijst, static function ($a, $b) { return ($b['aangemaakt'] ?? 0) <=> ($a['aangemaakt'] ?? 0); });
     return array_map('flyer_gast_publiek', $lijst);
 }
@@ -263,33 +283,52 @@ function flyer_gast_lijst() {
 function flyer_gast_maak($label, $dagen) {
     $label = mb_substr(trim(preg_replace('/\s+/u', ' ', strip_tags((string)$label))), 0, 60);
     if ($label === '') return [null, 'Geef de gastlink een naam (voor wie is hij?).', 400];
-    $dagen = in_array((int)$dagen, [7, 30, 90, 365, 0], true) ? (int)$dagen : 30;
+    $alles = flyer_gast_mag_beheren();
+    $dagen = in_array((int)$dagen, $alles ? [7, 30, 90, 365, 0] : FLYER_GAST_DAGEN_EIGEN, true) ? (int)$dagen : 30;
     $token = bin2hex(random_bytes(16));
     $id = 'g' . bin2hex(random_bytes(4));
     $nu = time();
     $naam = mb_substr((string)($_SESSION['user_name'] ?? ''), 0, 80);
-    $res = flyer_gasten_wijzig(static function (&$d) use ($token, $id, $label, $dagen, $nu, $naam) {
-        if (count($d) >= FLYER_GAST_MAX) return 'max';
-        $d[$id] = ['id' => $id, 'hash' => flyer_gast_hash($token), 'label' => $label, 'door' => $naam, 'aangemaakt' => $nu, 'verlooptOp' => $dagen > 0 ? $nu + $dagen * 86400 : null, 'ingetrokken' => null, 'laatst' => null, 'aantal' => 0];
+    $uid = (string)($_SESSION['user_id'] ?? '');
+    $res = flyer_gasten_wijzig(static function (&$d) use ($token, $id, $label, $dagen, $nu, $naam, $uid, $alles) {
+        // Opruimen onder hetzelfde slot: links die al langer dan FLYER_GAST_BEWAAR_DAGEN dagen verlopen of ingetrokken zijn, verdwijnen. Alleen actieve links tellen mee voor de grenzen.
+        foreach ($d as $k => $r) {
+            if (!is_array($r)) { unset($d[$k]); continue; }
+            $einde = !empty($r['ingetrokken']) ? (int)$r['ingetrokken'] : (!empty($r['verlooptOp']) && $r['verlooptOp'] < $nu ? (int)$r['verlooptOp'] : 0);
+            if ($einde > 0 && $einde < $nu - FLYER_GAST_BEWAAR_DAGEN * 86400) unset($d[$k]);
+        }
+        $actief = 0;
+        $eigen = 0;
+        foreach ($d as $r) {
+            if (flyer_gast_status($r, $nu) !== 'actief') continue;
+            $actief++;
+            if (($r['doorId'] ?? '') === $uid) $eigen++;
+        }
+        if ($actief >= FLYER_GAST_MAX) return 'max';
+        if (!$alles && $eigen >= FLYER_GAST_MAX_EIGEN) return 'max_eigen';
+        $d[$id] = ['id' => $id, 'hash' => flyer_gast_hash($token), 'label' => $label, 'door' => $naam, 'doorId' => $uid, 'aangemaakt' => $nu, 'verlooptOp' => $dagen > 0 ? $nu + $dagen * 86400 : null, 'ingetrokken' => null, 'laatst' => null, 'aantal' => 0];
         return flyer_gast_publiek($d[$id]);
     });
     if ($res === null) return [null, 'De gastlink kon niet worden opgeslagen (schrijfrechten op data/?).', 500];
-    if ($res === 'max') return [null, sprintf('Er zijn al %d gastlinks. Verwijder eerst een oude.', FLYER_GAST_MAX), 400];
+    if ($res === 'max') return [null, sprintf('Er zijn al %d actieve gastlinks. Trek eerst een oude in.', FLYER_GAST_MAX), 400];
+    if ($res === 'max_eigen') return [null, sprintf('Je hebt al %d actieve gastlinks. Trek er eerst een in.', FLYER_GAST_MAX_EIGEN), 400];
     return [$res + ['token' => $token], null, 200];
 }
 /** @return array [ok, foutTekst|null, httpStatus] */
-function flyer_gast_intrek($id) {
+function flyer_gast_intrek($id, $alles = false) {
     $naam = mb_substr((string)($_SESSION['user_name'] ?? ''), 0, 80);
-    $res = flyer_gasten_wijzig(static function (&$d) use ($id, $naam) {
-        if (!isset($d[$id])) return false;
+    $res = flyer_gasten_wijzig(static function (&$d) use ($id, $naam, $alles) {
+        if (!isset($d[$id]) || !is_array($d[$id])) return false;
+        if (!$alles && !flyer_gast_eigen($d[$id])) return false;
         if (empty($d[$id]['ingetrokken'])) { $d[$id]['ingetrokken'] = time(); $d[$id]['ingetrokkenDoor'] = $naam; }
         return true;
     });
     return $res ? [true, null, 200] : [false, 'Deze gastlink staat niet in de lijst.', 404];
 }
-function flyer_gast_verwijder($id) {
-    $res = flyer_gasten_wijzig(static function (&$d) use ($id) {
-        if (!isset($d[$id])) return false;
+function flyer_gast_verwijder($id, $alles = false) {
+    $res = flyer_gasten_wijzig(static function (&$d) use ($id, $alles) {
+        if (!isset($d[$id]) || !is_array($d[$id])) return false;
+        if (!$alles && !flyer_gast_eigen($d[$id])) return false;
         unset($d[$id]);
         return true;
     });

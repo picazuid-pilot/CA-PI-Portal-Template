@@ -87,12 +87,13 @@ switch ($action) {
 
     // Gastlinks: lijst (zonder geheimen), aanmaken (geheim wordt één keer getoond), intrekken en verwijderen.
     case 'gastlink_lijst': {
-        if (!flyer_gast_mag_beheren()) respond(['error' => 'Alleen IT, de voorzitter, de Media Coördinator en de PI Coördinator Social Media mogen gastlinks beheren.'], 403);
-        respond(['links' => flyer_gast_lijst(), 'max' => FLYER_GAST_MAX]);
+        if (!flyer_gast_mag_aanmaken()) respond(['error' => 'Gastlinks maak je met je eigen portaalaccount; met dit account kan dat niet.'], 403);
+        $alles = flyer_gast_mag_beheren();
+        respond(['links' => flyer_gast_lijst($alles), 'max' => FLYER_GAST_MAX, 'maxEigen' => $alles ? null : FLYER_GAST_MAX_EIGEN, 'alles' => $alles]);
         break;
     }
     case 'gastlink_aanmaken': {
-        if (!flyer_gast_mag_beheren()) respond(['error' => 'Alleen IT, de voorzitter, de Media Coördinator en de PI Coördinator Social Media mogen gastlinks beheren.'], 403);
+        if (!flyer_gast_mag_aanmaken()) respond(['error' => 'Gastlinks maak je met je eigen portaalaccount; met dit account kan dat niet.'], 403);
         $in = json_input();
         [$res, $fout, $code] = flyer_gast_maak($in['label'] ?? '', $in['dagen'] ?? 30);
         if ($fout) respond(['error' => $fout], $code);
@@ -100,15 +101,15 @@ switch ($action) {
         break;
     }
     case 'gastlink_intrekken': {
-        if (!flyer_gast_mag_beheren()) respond(['error' => 'Alleen IT, de voorzitter, de Media Coördinator en de PI Coördinator Social Media mogen gastlinks beheren.'], 403);
-        [$ok, $fout, $code] = flyer_gast_intrek((string)(json_input()['id'] ?? ''));
+        if (!flyer_gast_mag_aanmaken()) respond(['error' => 'Gastlinks maak je met je eigen portaalaccount; met dit account kan dat niet.'], 403);
+        [$ok, $fout, $code] = flyer_gast_intrek((string)(json_input()['id'] ?? ''), flyer_gast_mag_beheren());
         if ($fout) respond(['error' => $fout], $code);
         respond(['ok' => true]);
         break;
     }
     case 'gastlink_verwijderen': {
-        if (!flyer_gast_mag_beheren()) respond(['error' => 'Alleen IT, de voorzitter, de Media Coördinator en de PI Coördinator Social Media mogen gastlinks beheren.'], 403);
-        [$ok, $fout, $code] = flyer_gast_verwijder((string)(json_input()['id'] ?? ''));
+        if (!flyer_gast_mag_aanmaken()) respond(['error' => 'Gastlinks maak je met je eigen portaalaccount; met dit account kan dat niet.'], 403);
+        [$ok, $fout, $code] = flyer_gast_verwijder((string)(json_input()['id'] ?? ''), flyer_gast_mag_beheren());
         if ($fout) respond(['error' => $fout], $code);
         respond(['ok' => true]);
         break;

@@ -87,12 +87,13 @@ switch ($action) {
 
     // Guest links: list (no secrets), create (the secret is shown once), revoke and delete.
     case 'gastlink_lijst': {
-        if (!flyer_gast_mag_beheren()) respond(['error' => 'Only IT, the chair, the Media Coordinator and the PI Social Media Coordinator may manage guest links.'], 403);
-        respond(['links' => flyer_gast_lijst(), 'max' => FLYER_GAST_MAX]);
+        if (!flyer_gast_mag_aanmaken()) respond(['error' => 'You create guest links with your own portal account; this account cannot do that.'], 403);
+        $alles = flyer_gast_mag_beheren();
+        respond(['links' => flyer_gast_lijst($alles), 'max' => FLYER_GAST_MAX, 'maxEigen' => $alles ? null : FLYER_GAST_MAX_EIGEN, 'alles' => $alles]);
         break;
     }
     case 'gastlink_aanmaken': {
-        if (!flyer_gast_mag_beheren()) respond(['error' => 'Only IT, the chair, the Media Coordinator and the PI Social Media Coordinator may manage guest links.'], 403);
+        if (!flyer_gast_mag_aanmaken()) respond(['error' => 'You create guest links with your own portal account; this account cannot do that.'], 403);
         $in = json_input();
         [$res, $fout, $code] = flyer_gast_maak($in['label'] ?? '', $in['dagen'] ?? 30);
         if ($fout) respond(['error' => $fout], $code);
@@ -100,15 +101,15 @@ switch ($action) {
         break;
     }
     case 'gastlink_intrekken': {
-        if (!flyer_gast_mag_beheren()) respond(['error' => 'Only IT, the chair, the Media Coordinator and the PI Social Media Coordinator may manage guest links.'], 403);
-        [$ok, $fout, $code] = flyer_gast_intrek((string)(json_input()['id'] ?? ''));
+        if (!flyer_gast_mag_aanmaken()) respond(['error' => 'You create guest links with your own portal account; this account cannot do that.'], 403);
+        [$ok, $fout, $code] = flyer_gast_intrek((string)(json_input()['id'] ?? ''), flyer_gast_mag_beheren());
         if ($fout) respond(['error' => $fout], $code);
         respond(['ok' => true]);
         break;
     }
     case 'gastlink_verwijderen': {
-        if (!flyer_gast_mag_beheren()) respond(['error' => 'Only IT, the chair, the Media Coordinator and the PI Social Media Coordinator may manage guest links.'], 403);
-        [$ok, $fout, $code] = flyer_gast_verwijder((string)(json_input()['id'] ?? ''));
+        if (!flyer_gast_mag_aanmaken()) respond(['error' => 'You create guest links with your own portal account; this account cannot do that.'], 403);
+        [$ok, $fout, $code] = flyer_gast_verwijder((string)(json_input()['id'] ?? ''), flyer_gast_mag_beheren());
         if ($fout) respond(['error' => $fout], $code);
         respond(['ok' => true]);
         break;
