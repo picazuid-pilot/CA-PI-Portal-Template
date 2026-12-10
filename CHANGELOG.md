@@ -4,6 +4,18 @@ Highlights of the PI Work Portal template, newest first. Everything below is in 
 
 ## December 2026
 
+### 🎨 Flyer editor: fonts, text effects, layers, Pixabay photos and a guest link
+
+More power for the flyer editor, still without Photoshop.
+
+- **Fonts:** 21 free fonts are built in (SIL Open Font License / Apache 2.0, hosted locally in `vendor/fonts/` with their licences, no Google Fonts needed for these) and grouped in the font list: House style, System, More fonts and *My fonts*. **Your own fonts:** the new *Fonts* tab (or dragging a file onto the flyer) takes `.ttf`, `.otf`, `.woff`, `.woff2` and whole `.zip` files, the way DaFont delivers them. They are kept in your own browser, show up in the font list and are used in the PNG/PDF export. **DaFont cannot be searched from inside the editor** (DaFont has no API); the tab links to dafont.com and reminds you that many DaFont fonts are only free for personal use, so check the licence before a public flyer.
+- **Text:** fill and outline just like shapes (also "no fill" for outline-only letters), and a drop shadow with colour, blur, distance and opacity. Shadows are for text only, never for logos.
+- **Logos:** a transparent logo shows the notice that the background behind it must be a flat colour, with a live ✓/✗ check. Logos can only be scaled proportionally (corner handles or a width in mm/px), so they cannot be stretched. Photos get a *Keep proportions* option and a button to restore the original proportions.
+- **Layers:** a list of everything on the flyer. Move a layer forward or backward with ▲▼ or by dragging, and click a layer to select it even when it hides behind something else.
+- **Photos via Pixabay:** the new *Photos* tab searches photos, illustrations and vectors that Pixabay licenses freely (also for commercial use, no attribution needed). It needs a free Pixabay API key, which **IT enters in that tab**; the key is stored on the server only and is never shown again. Results are cached for 24 hours, safe search is on, the browser never talks to Pixabay except to show thumbnails, and the author and Pixabay page stay with the image. The free API gives images up to 1280 px wide, and the editor shows the print quality. The tab warns about Pixabay's rules (no misleading use, no recognisable people shown in a way that suggests a condition such as addiction) and about Traditions 11 and 12. Without a key the tab explains how to add a downloaded photo by hand.
+- **Guest link for people outside the committee:** *🔗 Guest link* in the editor (IT, chair, Media Coordinator and PI Social Media Coordinator) creates a link per person or group, with a name and a validity of 7, 30 or 90 days, 1 year or unlimited. The link is shown only once; the server keeps just a hash. Whoever has the link can use the editor, the logo range and the Pixabay search without an account, and nothing else in the portal. Their design stays in their own browser (they export it as PNG or PDF). The list shows who made each link, when it was last used and how often it was opened; links can be revoked or deleted at any time. Invalid, expired and revoked links get the same neutral page, and too many wrong attempts are blocked.
+- New files: `lib_flyer.php` and `vendor/fonts/` (with `LICENSES.txt`); `data/pixabay_sleutel.php`, `data/flyer_gasten.json` and `data/flyer_pixabay_cache/` are created when used. The Pixabay key can also be set in `district.php` with `PIXABAY_API_KEY`.
+
 ### 🎨 Flyer editor in Campaigns
 
 New **🎨 Flyer editor** button in the button row on the Campaigns tab, open to every logged-in member (like the Photo Anonymizer button). A simple editor for making a flyer or a social media image quickly, without Photoshop or other heavy software.

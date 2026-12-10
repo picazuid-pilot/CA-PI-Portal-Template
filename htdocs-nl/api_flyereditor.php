@@ -2,10 +2,21 @@
 // Flyer-editor: C.A.-logo's ophalen voor gebruik op de canvas. Voor elke ingelogde gebruiker (de editor verstuurt niets).
 require __DIR__ . '/config.php';
 header('Content-Type: application/json; charset=utf-8');
-require_login();
 require_once __DIR__ . '/lib_mail.php';
+require_once __DIR__ . '/lib_flyer.php';
 
 $action = $_GET['action'] ?? '';
+// Gastlinks: mensen buiten het comité kunnen de flyer-editor gebruiken zonder account. De link bevat een geheim (128 bits, willekeurig); op de server staat alleen de hash ervan, dus een lek van data/ geeft geen werkende links. Een gast kan niets anders dan logo's en Pixabay-afbeeldingen ophalen; het ontwerp blijft in de browser van de gast.
+$gast = null;
+if (isset($_GET['gast'])) {
+    header('Cache-Control: no-store');
+    [$gast, $gastCode] = flyer_gast_controle((string)$_GET['gast']);
+    if (!$gast) respond(['error' => 'Deze gastlink is niet (meer) geldig.'], $gastCode === 429 ? 429 : 403);
+    if (!in_array($action, FLYER_GAST_ACTIES, true)) respond(['error' => 'Dit kan niet met een gastlink.'], 403);
+} else {
+    require_login();
+}
+$wie = $gast ? 'g' . substr($gast['hash'], 0, 12) : current_user_slug();      // Teller voor de beperkingen: ingelogde gebruiker, of de gastlink (alleen een stuk van de hash)
 
 switch ($action) {
 
@@ -17,12 +28,89 @@ switch ($action) {
 
     // Haalt het logo op in de oorspronkelijke grootte (max. 3000 px breed) en geeft een adres op deze site terug, zodat het canvas niet "besmet" raakt en exporteren blijft werken.
     case 'logo_importeren': {
-        if (!rate_limit_toegestaan('flyer_logo_' . current_user_slug(), 40, 600)) respond(['error' => 'Even rustig aan — probeer het over een paar minuten opnieuw.'], 429);
-        rate_limit_registreer('flyer_logo_' . current_user_slug());
+        if (!rate_limit_toegestaan('flyer_logo_' . $wie, 40, 600) || !rate_limit_toegestaan('flyer_logo_ip_' . klant_ip(), 120, 600)) respond(['error' => 'Even rustig aan — probeer het over een paar minuten opnieuw.'], 429);
+        rate_limit_registreer('flyer_logo_' . $wie);
+        rate_limit_registreer('flyer_logo_ip_' . klant_ip());
         $in = json_input();
         [$src, $fout] = mail_logo_importeren((string)($in['naam'] ?? ''), 0);
         if ($fout) respond(['error' => $fout], 502);
         respond(['src' => $src]);
+        break;
+    }
+
+    // Is Pixabay gekoppeld? (De sleutel zelf wordt nooit teruggegeven.)
+    case 'pixabay_status': {
+        respond(['gekoppeld' => pixabay_sleutel() !== '', 'inConfig' => pixabay_sleutel_in_config(), 'beheer' => !$gast && heeft_vaste_it()]);
+        break;
+    }
+
+    // Zoeken (24 uur gecachet).
+    case 'pixabay_zoeken': {
+        if (!rate_limit_toegestaan('flyer_px_' . $wie, 60, 600) || !rate_limit_toegestaan('flyer_px_ip_' . klant_ip(), 120, 600)) respond(['error' => 'Even rustig aan — probeer het over een paar minuten opnieuw.'], 429);
+        rate_limit_registreer('flyer_px_' . $wie);
+        rate_limit_registreer('flyer_px_ip_' . klant_ip());
+        [$res, $fout, $code] = pixabay_zoeken((string)($_GET['q'] ?? ''), (string)($_GET['type'] ?? 'all'), (int)($_GET['pagina'] ?? 1));
+        if ($fout) respond(['error' => $fout], $code);
+        respond($res);
+        break;
+    }
+
+    // Eén afbeelding ophalen op nummer (max. 1280 px breed) en als data-URL teruggeven.
+    case 'pixabay_importeren': {
+        if (!rate_limit_toegestaan('flyer_pxi_' . $wie, 40, 600) || !rate_limit_toegestaan('flyer_pxi_ip_' . klant_ip(), 80, 600)) respond(['error' => 'Even rustig aan — probeer het over een paar minuten opnieuw.'], 429);
+        rate_limit_registreer('flyer_pxi_' . $wie);
+        rate_limit_registreer('flyer_pxi_ip_' . klant_ip());
+        $in = json_input();
+        [$res, $fout, $code] = pixabay_afbeelding((int)($in['id'] ?? 0));
+        if ($fout) respond(['error' => $fout], $code);
+        respond($res);
+        break;
+    }
+
+    // Sleutel instellen of wissen (alleen vaste IT); de sleutel wordt eerst met een proefaanvraag gecontroleerd.
+    case 'pixabay_instellingen_bijwerken': {
+        if (!heeft_vaste_it()) respond(['error' => 'Alleen IT mag de Pixabay-koppeling instellen.'], 403);
+        $in = json_input();
+        if (!empty($in['wissen'])) {
+            if (pixabay_sleutel_in_config()) respond(['error' => 'Alleen IT mag de Pixabay-koppeling instellen.'], 400);
+            pixabay_sleutel_opslaan('');
+        } else {
+            $nieuw = trim((string)($in['sleutel'] ?? ''));
+            if (!pixabay_sleutel_geldig($nieuw)) respond(['error' => 'Dit lijkt geen geldige Pixabay API-sleutel.'], 400);
+            [$st, $json, $fout] = pixabay_aanroep(['q' => 'sky', 'per_page' => 3], $nieuw);
+            if ($fout) respond(['error' => $fout], $st === 400 ? 400 : 502);
+            if (!pixabay_sleutel_opslaan($nieuw)) respond(['error' => 'De API-sleutel kon niet worden opgeslagen (schrijfrechten op data/?).'], 500);
+        }
+        respond(['ok' => true, 'gekoppeld' => pixabay_sleutel() !== '', 'inConfig' => pixabay_sleutel_in_config()]);
+        break;
+    }
+
+    // Gastlinks: lijst (zonder geheimen), aanmaken (geheim wordt één keer getoond), intrekken en verwijderen.
+    case 'gastlink_lijst': {
+        if (!flyer_gast_mag_beheren()) respond(['error' => 'Alleen IT, de voorzitter, de Media Coördinator en de PI Coördinator Social Media mogen gastlinks beheren.'], 403);
+        respond(['links' => flyer_gast_lijst(), 'max' => FLYER_GAST_MAX]);
+        break;
+    }
+    case 'gastlink_aanmaken': {
+        if (!flyer_gast_mag_beheren()) respond(['error' => 'Alleen IT, de voorzitter, de Media Coördinator en de PI Coördinator Social Media mogen gastlinks beheren.'], 403);
+        $in = json_input();
+        [$res, $fout, $code] = flyer_gast_maak($in['label'] ?? '', $in['dagen'] ?? 30);
+        if ($fout) respond(['error' => $fout], $code);
+        respond($res, 201);
+        break;
+    }
+    case 'gastlink_intrekken': {
+        if (!flyer_gast_mag_beheren()) respond(['error' => 'Alleen IT, de voorzitter, de Media Coördinator en de PI Coördinator Social Media mogen gastlinks beheren.'], 403);
+        [$ok, $fout, $code] = flyer_gast_intrek((string)(json_input()['id'] ?? ''));
+        if ($fout) respond(['error' => $fout], $code);
+        respond(['ok' => true]);
+        break;
+    }
+    case 'gastlink_verwijderen': {
+        if (!flyer_gast_mag_beheren()) respond(['error' => 'Alleen IT, de voorzitter, de Media Coördinator en de PI Coördinator Social Media mogen gastlinks beheren.'], 403);
+        [$ok, $fout, $code] = flyer_gast_verwijder((string)(json_input()['id'] ?? ''));
+        if ($fout) respond(['error' => $fout], $code);
+        respond(['ok' => true]);
         break;
     }
 

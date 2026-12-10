@@ -1,9 +1,41 @@
 <?php
 require __DIR__ . '/config.php';
-if (empty($_SESSION['user_id'])) {
+require_once __DIR__ . '/lib_flyer.php';
+// Guest mode: no session needed. Without a valid link a neutral error page, without revealing why (unknown, expired or revoked).
+$gastToken = '';
+if (isset($_GET['gast'])) {
+    header('Referrer-Policy: no-referrer');
+    header('X-Robots-Tag: noindex, nofollow');
+    header('Cache-Control: no-store');
+    [$gastRec, $gastCode] = flyer_gast_controle((string)$_GET['gast']);
+    if (!$gastRec) {
+        http_response_code($gastCode === 429 ? 429 : 403);
+?><!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Guest link not valid</title>
+<link rel="stylesheet" href="style.css.php" />
+</head>
+<body>
+<div class="container" style="max-width:560px; margin-top:60px;">
+  <h2>Guest link not valid</h2>
+  <p><?= $gastCode === 429 ? 'Too many attempts. Try again in a quarter of an hour.' : 'This link does not work (any more). It may have expired or been revoked, or it contains a typo. Ask the person who gave you the link for a new one.' ?></p>
+</div>
+</body>
+</html>
+<?php
+        exit;
+    }
+    flyer_gast_gebruikt($gastRec['id']);
+    $gastToken = (string)$_GET['gast'];
+} elseif (empty($_SESSION['user_id'])) {
     header('Location: login.php');
     exit;
 }
+$magGasten = $gastToken === '' && flyer_gast_mag_beheren();
 // Sixth Tradition sentences and the addresses of the tools (can be changed in district.php: FLYER_TRADITIEZINNEN, PRINT_READY_URL, DRUKWERK_CHECKER_URL, FOTO_ANONYMIZER_URL).
 $zinnen = include __DIR__ . '/flyer_sentences.php';
 if (defined('FLYER_TRADITIEZINNEN') && is_array(FLYER_TRADITIEZINNEN)) {
@@ -18,7 +50,7 @@ $links = [
     'checker' => $https('DRUKWERK_CHECKER_URL', 'https://github.com/picazuid-pilot/CA-Drukwerk-Checker'),
     'anonymizer' => $https('FOTO_ANONYMIZER_URL', 'https://picazuid-pilot.github.io/face-anonymizer/'),
 ];
-$autoSleutel = 'fe_auto_v1_' . substr(md5((string)($_SESSION['user_id'] ?? '')), 0, 8);
+$autoSleutel = $gastToken !== '' ? 'fe_auto_v1_g' . substr(hash('sha256', $gastToken), 0, 8) : 'fe_auto_v1_' . substr(md5((string)($_SESSION['user_id'] ?? '')), 0, 8);
 $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP;
 ?>
 <!DOCTYPE html>
@@ -26,8 +58,12 @@ $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HE
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<?php if ($gastToken !== ''): ?><meta name="robots" content="noindex, nofollow" />
+<meta name="referrer" content="no-referrer" />
+<?php endif; ?>
 <title>Flyer editor — <?= htmlspecialchars(DISTRICT_NAME) ?></title>
 <link rel="stylesheet" href="style.css.php" />
+<link rel="stylesheet" href="vendor/fonts/fonts.css" />
 <link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,400;0,600;0,700;1,400;1,700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Open+Sans+Condensed:ital,wght@0,300;0,700;1,300&display=swap" rel="stylesheet">
 <style>
@@ -61,6 +97,10 @@ $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HE
   .fe-logogrid button { padding:5px; text-align:center; cursor:grab; }
   .fe-logogrid span { display:block; background:#9aa3a0; border-radius:4px; padding:4px; }
   .fe-logogrid img { max-width:100%; height:54px; object-fit:contain; display:block; margin:0 auto; }
+  .fe-fotogrid { display:grid; grid-template-columns:repeat(3, 1fr); gap:5px; max-height:330px; overflow:auto; margin-top:8px; }
+  .fe-fotogrid button { padding:0; line-height:0; overflow:hidden; border:2px solid transparent; border-radius:5px; cursor:grab; }
+  .fe-fotogrid button:hover, .fe-fotogrid button:focus-visible { border-color:var(--primary); }
+  .fe-fotogrid img { width:100%; height:78px; object-fit:cover; display:block; background:#dfe4e2; }
   .fe-zin { border:1px dashed var(--primary); border-radius:8px; padding:10px; cursor:grab; background:var(--primary-light-95, #f4faf8); font-size:13px; line-height:1.4; margin:8px 0; }
   .fe-hint { font-size:12px; color:var(--grey); line-height:1.45; }
   .fe-melding { border-radius:8px; padding:10px 12px; font-size:13px; margin-bottom:10px; line-height:1.5; }
@@ -70,18 +110,42 @@ $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HE
   .fe-melding a { color:var(--primary); font-weight:600; }
   .fe-dropmarkering { outline:3px dashed var(--primary); outline-offset:-6px; }
   .fe-kbd { font-size:11.5px; color:var(--grey); margin-top:8px; line-height:1.6; }
+  .fe-inl { margin:0; display:flex; gap:5px; align-items:center; font-size:13px; }
+  .fe-mini { flex:1; min-width:70px; }
+  .fe-mini label { display:block; font-size:11.5px; color:var(--grey); margin:0 0 2px; }
+  .fe-mini input[type=number] { width:100%; box-sizing:border-box; }
+  .fe-lagen { margin:8px 0; display:flex; flex-direction:column; gap:3px; max-height:300px; overflow:auto; }
+  .fe-laag { display:flex; align-items:center; gap:6px; padding:4px 6px; border:1px solid var(--border); border-radius:6px; background:#fff; font-size:13px; cursor:grab; user-select:none; }
+  .fe-laag.actief { background:var(--primary-light-95, #eef6f4); border-color:var(--primary); }
+  .fe-laag.sleep-boven { box-shadow:0 -2px 0 var(--primary); }
+  .fe-laag.sleep-onder { box-shadow:0 2px 0 var(--primary); }
+  .fe-licoon { width:22px; text-align:center; flex:none; color:var(--grey); font-size:12px; }
+  .fe-lnaam { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .fe-laag button { padding:1px 6px; font-size:11px; line-height:1.5; }
+  .fe-gastrij { display:flex; gap:10px; align-items:center; justify-content:space-between; padding:8px 2px; border-bottom:1px solid var(--border, #d9dedc); }
+  .fe-gastinfo { flex:1; min-width:0; }
+  .fe-gastinfo .fe-hint { margin:2px 0 0; }
+  .fe-badge { display:inline-block; font-size:11px; padding:1px 8px; border-radius:10px; background:#e1f0ea; color:#0b4a3f; margin-left:6px; }
+  .fe-badge.verlopen { background:#ececec; color:#555; }
+  .fe-badge.ingetrokken { background:#fde8e8; color:#9b1c1c; }
 </style>
 </head>
 <body>
-<?php include __DIR__ . '/partials/topbar.php'; ?>
+<?php if ($gastToken === ''): include __DIR__ . '/partials/topbar.php'; else: ?>
+<div class="topbar">
+  <div class="brand">🎨 Flyer editor <span class="district">— <?= htmlspecialchars(DISTRICT_NAME) ?></span></div>
+  <nav><span style="background:#fff3; border-radius:10px; padding:2px 10px; font-size:13px;">Guest</span></nav>
+</div>
+<?php endif; ?>
 
 <div class="container" style="max-width:1620px;">
   <div class="toolbar" style="flex-wrap:wrap; gap:8px;">
     <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-      <a href="locations.php?tab=campagnes" class="secondary" style="padding:8px 12px; border-radius:6px; text-decoration:none;">← Campaigns</a>
-      <strong style="font-size:18px;">🎨 Flyer editor</strong>
+      <?php if ($gastToken === ''): ?><a href="locations.php?tab=campagnes" class="secondary" style="padding:8px 12px; border-radius:6px; text-decoration:none;">← Campaigns</a><?php endif; ?>
+      <?php if ($gastToken === ''): ?><strong style="font-size:18px;">🎨 Flyer editor</strong><?php endif; ?>
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+      <?php if ($magGasten): ?><button class="secondary" id="fe-gast-open" title="Create a link that lets someone outside the committee use the editor">🔗 Guest link</button><?php endif; ?>
       <select id="fe-nieuw" style="width:auto;" title="Start over with a new flyer">
         <option value="">New flyer…</option>
         <option value="basis">Basic flyer (example)</option>
@@ -93,14 +157,18 @@ $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HE
       <button class="primary" id="fe-pdf" title="Download as PDF (one page, 300 dpi)">⬇ PDF</button>
     </div>
   </div>
+  <?php if ($gastToken !== ''): ?><div class="fe-melding info" id="fe-gast-banner"><b>You are working as a guest</b> — Your design stays in this browser only; nothing is stored on the portal server. Download your flyer as PNG or PDF and send it to the person who gave you this link.</div><?php endif; ?>
   <div id="fe-melding"></div>
 
   <div class="fe-wrap">
     <!-- Left: add, logos, 6th Tradition sentence -->
+    <div>
     <div class="fe-paneel">
       <div class="fe-tabs">
         <button class="secondary actief" data-tab="toevoegen">Add</button>
         <button class="secondary" data-tab="logos">Logos</button>
+        <button class="secondary" data-tab="fotos">Photos</button>
+        <button class="secondary" data-tab="fonts">Fonts</button>
         <button class="secondary" data-tab="zin">6th Tradition</button>
       </div>
 
@@ -129,6 +197,47 @@ $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HE
         <div id="fe-logogrid" class="fe-logogrid">Loading…</div>
       </div>
 
+      <!-- Pixabay tab: the browser sends only search words and a number to our own server, which talks to Pixabay (the key stays on the server). -->
+      <div id="fe-tab-fotos" style="display:none;">
+        <p class="fe-hint" style="margin-top:0;">Search free-to-use photos, illustrations and vectors on Pixabay. The Pixabay licence allows use, also commercial, without attribution.</p>
+        <div id="fe-ph-zoek" style="display:none;">
+          <div class="fe-rij" style="gap:6px; margin-bottom:6px;">
+            <input type="search" id="fe-ph-q" maxlength="100" placeholder="Search e.g. mountain, sunrise, hands…" aria-label="Search e.g. mountain, sunrise, hands…" style="flex:1; min-width:80px;" />
+            <button class="primary" id="fe-ph-go">Search</button>
+          </div>
+          <div class="fe-veld"><select id="fe-ph-type" aria-label="Type"></select></div>
+          <div id="fe-ph-status" class="fe-hint" role="status"></div>
+          <div id="fe-ph-grid" class="fe-fotogrid"></div>
+          <button class="secondary" id="fe-ph-meer" style="display:none; width:100%; margin-top:6px;">Load more</button>
+          <p class="fe-hint">Images via <a href="https://pixabay.com/" target="_blank" rel="noopener noreferrer">Pixabay ↗</a></p>
+        </div>
+        <div id="fe-ph-fout" class="fe-melding fout" style="display:none;" role="alert"></div>
+        <div id="fe-ph-geenkey" class="fe-melding info" style="display:none;"><b>Pixabay is not connected yet</b><br>Searching needs a free Pixabay API key. Ask IT to set it up. Until then: download an image on pixabay.com and drag the file onto the canvas.</div>
+        <div class="fe-melding info" style="margin-top:8px;"><b>Take care when choosing</b><br>Not allowed under the Pixabay licence: reselling an image unaltered, using it in a logo or trademark, or showing recognisable people in a misleading way or in a way that suggests a condition (such as addiction). Prefer atmospheric images without recognisable faces (Traditions 11 and 12: anonymity towards press, radio and film).<br>Someone in the picture after all? Make faces unrecognisable with <a href="<?= htmlspecialchars($links['anonymizer']) ?>" target="_blank" rel="noopener noreferrer">📷 Photo Anonymizer</a>.</div>
+        <p class="fe-hint">The free Pixabay connection gives images up to 1280 px wide: fine for screens and small prints, but a large print may look soft (see the print quality shown for the image).</p>
+        <div id="fe-ph-beheer" style="display:none; border-top:1px solid var(--border, #d9dedc); padding-top:8px; margin-top:8px;">
+          <strong style="font-size:13px;">Set up the Pixabay connection (IT only)</strong> <span id="fe-ph-key-actief" class="fe-hint" style="display:none;">✓ Connected</span>
+          <div id="fe-ph-key-config" class="fe-hint" style="display:none;">The key is set in config.php and cannot be changed here.</div>
+          <div id="fe-ph-key-form">
+            <p class="fe-hint" style="margin:4px 0;">Create a free account on pixabay.com and copy your API key from the API documentation page. The key is stored on the server only and is not shown again.</p>
+            <div class="fe-rij" style="gap:6px;">
+              <input type="password" id="fe-ph-key" autocomplete="off" spellcheck="false" maxlength="80" aria-label="API key" placeholder="API key" style="flex:1; min-width:80px;" />
+              <button class="secondary" id="fe-ph-key-opslaan">Check and save</button>
+            </div>
+            <button class="secondary" id="fe-ph-key-wis" style="display:none; margin-top:6px;">Remove key</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="fe-tab-fonts" style="display:none;">
+        <p class="fe-hint" style="margin-top:0;">Pick a font for a text in the panel on the right. Here you add your own: upload a font file (.ttf, .otf, .woff or .woff2) or a .zip, for example from DaFont. Your own fonts stay saved in this browser; they are not sent to the server.</p>
+        <div class="fe-knoppen" style="grid-template-columns:1fr;"><label class="fe-knop" for="fe-font-bestand">＋ Upload a font or zip</label></div>
+        <input type="file" id="fe-font-bestand" accept=".ttf,.otf,.woff,.woff2,.zip" multiple style="display:none;" />
+        <div class="fe-melding info" style="margin-top:10px;"><b>Mind the licence</b><br>Many fonts on DaFont are only free for personal use. A flyer you hand out or put online is not personal use. On DaFont, choose the licence "100% Free" or "Public domain / GPL / OFL", or ask the maker for permission. The fonts under "More fonts" are free to use (SIL Open Font License).<br><a href="https://www.dafont.com/" target="_blank" rel="noopener noreferrer">Open DaFont ↗</a></div>
+        <p class="fe-hint">DaFont has no connection that lets us search it from here. Download a font (zip) there and upload it here afterwards, or drag the file onto the flyer.</p>
+        <div id="fe-font-lijst" class="fe-lagen" style="max-height:220px;"></div>
+      </div>
+
       <div id="fe-tab-zin" style="display:none;">
         <p class="fe-hint" style="margin-top:0;">The required 6th Tradition sentence, verbatim as the print checker tests it. Drag the sentence onto the flyer or click the button.</p>
         <div class="fe-veld"><label for="fe-zin-taal">Language of the sentence</label><select id="fe-zin-taal"></select></div>
@@ -136,6 +245,13 @@ $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HE
         <button class="primary" id="fe-zin-toevoegen" style="width:100%;">Add sentence at the bottom</button>
         <p class="fe-hint" style="margin-top:10px;">More languages follow once the official sentence has been verified, just like in the <a href="<?= htmlspecialchars($links['checker']) ?>" target="_blank" rel="noopener noreferrer">CA Drukwerk Checker</a>.</p>
       </div>
+    </div>
+    <!-- Layers panel: list of all elements, foreground on top; select, move up/down and drag -->
+    <div class="fe-paneel" id="fe-lagen" style="margin-top:10px;">
+      <strong>Layers</strong>
+      <div id="fe-lagenlijst" class="fe-lagen" role="list"></div>
+      <div class="fe-hint">The top is the foreground. Click a layer to select it, even if it is hidden behind something else. Drag a layer to move it, or use the arrows.</div>
+    </div>
     </div>
 
     <!-- Middle: page settings and the work area -->
@@ -166,7 +282,15 @@ $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HE
             <button class="secondary" id="fe-vet" title="Bold"><b>B</b></button><button class="secondary" id="fe-cursief" title="Italic"><i>I</i></button></div></div>
         <div class="fe-veld"><label>Alignment</label>
           <div class="fe-rij"><button class="secondary" data-al="left">Left</button><button class="secondary" data-al="center">Centre</button><button class="secondary" data-al="right">Right</button></div></div>
-        <div class="fe-veld"><label for="fe-kleur">Colour</label><div class="fe-rij"><input type="color" id="fe-kleur" /><div class="fe-sw" data-voor="fe-kleur"></div></div></div>
+        <!-- Text: fill, border (drawn behind the fill) and shadow. A shadow exists only for text, never for logos or images. -->
+        <div class="fe-veld"><label for="fe-kleur">Fill</label><div class="fe-rij"><input type="color" id="fe-kleur" /><label class="fe-inl"><input type="checkbox" id="fe-geenkleur" /> none</label><div class="fe-sw" data-voor="fe-kleur"></div></div></div>
+        <div class="fe-veld"><label for="fe-trand">Border</label><div class="fe-rij"><input type="color" id="fe-trand" /><input type="number" id="fe-trandd" min="0" max="80" step="1" title="Border width" /></div></div>
+        <div class="fe-veld"><label class="fe-inl"><input type="checkbox" id="fe-schaduw" /> <b>Shadow</b></label>
+          <div id="fe-sch-opties" style="display:none; margin-top:6px;">
+            <div class="fe-rij"><input type="color" id="fe-sch-kleur" title="Shadow colour" /><div class="fe-mini"><label for="fe-sch-blur">Blur</label><input type="number" id="fe-sch-blur" min="0" max="200" step="1" /></div></div>
+            <div class="fe-rij" style="margin-top:6px;"><div class="fe-mini"><label for="fe-sch-x">Horizontal</label><input type="number" id="fe-sch-x" min="-200" max="200" step="1" /></div><div class="fe-mini"><label for="fe-sch-y">Vertical</label><input type="number" id="fe-sch-y" min="-200" max="200" step="1" /></div></div>
+            <div class="fe-mini" style="margin-top:6px;"><label for="fe-sch-dek">Shadow opacity</label><input type="range" id="fe-sch-dek" min="5" max="100" step="5" /></div>
+          </div></div>
         <div class="fe-veld"><label for="fe-lh">Line spacing</label><input type="number" id="fe-lh" min="0.8" max="3" step="0.05" /></div>
       </div>
 
@@ -182,7 +306,12 @@ $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HE
       </div>
 
       <div id="fe-sec-img" style="display:none;">
-        <div class="fe-veld"><div id="fe-img-info" class="fe-hint"></div></div>
+        <!-- Logos (images from the catalogue) can only scale in proportion; photos can lock this with a tick box. -->
+        <div class="fe-veld"><div id="fe-img-info" class="fe-hint"></div><div id="fe-img-bron" class="fe-hint"></div></div>
+        <div class="fe-veld" id="fe-logo-meldingen" style="display:none;"></div>
+        <div class="fe-veld" id="fe-img-lock-veld"><label class="fe-inl"><input type="checkbox" id="fe-img-lock" /> Keep proportions (no stretching)</label></div>
+        <div class="fe-veld"><label for="fe-img-breedte" id="fe-img-breedte-label">Width</label><input type="number" id="fe-img-breedte" min="1" step="1" /></div>
+        <div class="fe-veld" id="fe-img-herstel-veld" style="display:none;"><div class="fe-hint" style="margin-bottom:5px;" id="fe-img-herstel-tekst"></div><button class="secondary" id="fe-img-herstel">Restore original proportions</button></div>
       </div>
 
       <div id="fe-sec-alg" style="display:none;">
@@ -208,13 +337,37 @@ $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HE
 </div>
 
 <script src="vendor/konva.min.js"></script>
+<?php if ($magGasten): ?>
+<!-- Manage guest links (only visible to those who may): list, new link (shown once, built in the browser), revoke, delete. -->
+<div id="fe-gast-modal" class="modal-backdrop" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="fe-gast-titel">
+  <div class="modal" style="max-width:700px;">
+    <button class="modal-close" id="fe-gast-sluit" aria-label="Close">✕</button>
+    <h2 id="fe-gast-titel">Guest link for people outside the committee</h2>
+    <p class="fe-hint" style="margin-top:0;">Anyone with the link can use the flyer editor without an account. Guests cannot see or change anything else in the portal: their design stays in their own browser and they download it as PNG or PDF. Share the link only with people you trust; you can revoke it at any time.</p>
+    <strong style="font-size:13px;">New guest link</strong>
+    <div class="fe-rij" style="gap:8px; align-items:flex-end; margin:6px 0 10px;">
+      <div style="flex:2; min-width:190px;"><label for="fe-gast-label" style="font-size:12px; color:var(--grey);">Who is this link for?</label><input id="fe-gast-label" maxlength="60" placeholder="e.g. Anna, PI committee North" /></div>
+      <div style="flex:1; min-width:150px;"><label for="fe-gast-dagen" style="font-size:12px; color:var(--grey);">Valid for</label><select id="fe-gast-dagen"></select></div>
+      <button class="primary" id="fe-gast-maak" style="padding:8px 12px;">Create link</button>
+    </div>
+    <div id="fe-gast-melding"></div>
+    <div id="fe-gast-nieuw" class="fe-melding ok" style="display:none;">
+      <div id="fe-gast-nieuw-tekst" style="margin-bottom:6px;"></div>
+      <div class="fe-rij" style="gap:6px; flex-wrap:nowrap;"><input id="fe-gast-url" readonly style="flex:1; min-width:0;" aria-label="URL" /><button class="secondary" id="fe-gast-kopie"></button></div>
+    </div>
+    <strong style="font-size:13px;">Existing guest links</strong>
+    <div id="fe-gast-lijst" class="fe-lagen" style="max-height:300px;"></div>
+  </div>
+</div>
+<?php endif; ?>
 <script>
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const API = 'api_flyer_editor.php';
-const UI = {"fmt_square": "Social square (1080 × 1080 px)", "fmt_story": "Social story (1080 × 1920 px)", "p_size_pt": "Size (pt)", "p_size_px": "Size (px)", "dpi_good": "Sharp enough for print.", "dpi_ok": "Just sharp enough; making it smaller gives a sharper result.", "dpi_low": "Too blurry for print: make the image smaller or use a photo with more pixels.", "img_info": "Image: {w} × {h} px — about {dpi} dpi on paper.", "img_info_px": "Image: {w} × {h} px.", "sample_title": "Title of your flyer", "sample_subtitle": "Subtitle, date or place", "sample_text": "Write your text here.", "sample_body": "Write your text here. Drag a C.A. logo or an image from the left onto the flyer and adjust everything in the panel on the right.", "err_type": "Only PNG, JPG, WebP and GIF images can be added.", "err_size": "This file is too large (maximum 25 MB).", "err_read": "The image could not be read.", "all": "All", "err_logos": "The logos could not be loaded.", "no_logos": "No logos for this selection.", "logo_loading": "Fetching logo…", "err_logo": "The logo could not be fetched. Please try again later.", "logo_added": "Logo added. Drag it to the right place.", "exporting": "Exporting…", "err_export": "Export failed. Try a smaller size or a different browser.", "done": "Downloaded: {naam} ({reso}, {mb} MB).", "done_dpi": "{w} × {h} px, {dpi} dpi", "done_px": "{w} × {h} px", "done_lower": "Note: this browser could not export at 300 dpi; the file is {dpi} dpi.", "done_next": "Next step for print:", "checker_name": "CA Drukwerk Checker", "printready_name": "Print-Ready-Maker", "confirm_new": "The current flyer will be replaced. Continue?", "restored_lost": "Your flyer was restored, but {n} uploaded image(s) were too large to keep and were left out."};
+const GAST = <?= json_encode($gastToken) ?>, GASTQ = GAST ? '&gast=' + encodeURIComponent(GAST) : '';
+const UI = {"fmt_square": "Social square (1080 × 1080 px)", "fmt_story": "Social story (1080 × 1920 px)", "p_size_pt": "Size (pt)", "p_size_px": "Size (px)", "dpi_good": "Sharp enough for print.", "dpi_ok": "Just sharp enough; making it smaller gives a sharper result.", "dpi_low": "Too blurry for print: make the image smaller or use a photo with more pixels.", "img_info": "Image: {w} × {h} px — about {dpi} dpi on paper.", "img_info_px": "Image: {w} × {h} px.", "sample_title": "Title of your flyer", "sample_subtitle": "Subtitle, date or place", "sample_text": "Write your text here.", "sample_body": "Write your text here. Drag a C.A. logo or an image from the left onto the flyer and adjust everything in the panel on the right.", "err_type": "Only PNG, JPG, WebP and GIF images can be added.", "err_size": "This file is too large (maximum 25 MB).", "err_read": "The image could not be read.", "all": "All", "err_logos": "The logos could not be loaded.", "no_logos": "No logos for this selection.", "logo_loading": "Fetching logo…", "err_logo": "The logo could not be fetched. Please try again later.", "logo_added": "Logo added. Drag it to the right place.", "exporting": "Exporting…", "err_export": "Export failed. Try a smaller size or a different browser.", "done": "Downloaded: {naam} ({reso}, {mb} MB).", "done_dpi": "{w} × {h} px, {dpi} dpi", "done_px": "{w} × {h} px", "done_lower": "Note: this browser could not export at 300 dpi; the file is {dpi} dpi.", "done_next": "Next step for print:", "checker_name": "CA Drukwerk Checker", "printready_name": "Print-Ready-Maker", "confirm_new": "The current flyer will be replaced. Continue?", "restored_lost": "Your flyer was restored, but {n} uploaded image(s) were too large to keep and were left out.", "layers_empty": "No elements on the flyer yet.", "layers_up": "Bring forward (up in the list)", "layers_down": "Send backward (down in the list)", "k_rect": "Rectangle", "k_ellipse": "Circle", "k_line": "Line", "k_logo": "Logo", "k_image": "Image", "k_text": "Text", "layer_front": "foreground", "img_width_label": "Width", "img_unit_mm": "mm", "img_unit_px": "px", "logo_ratio": "A logo can only be scaled up or down in proportion, so it never gets distorted. A shadow or border is not possible on a logo.", "logo_transparent": "⚠ This logo has a transparent background. Make sure the background behind the logo is a single flat colour (no photo, gradient or busy areas), otherwise the logo is hard to read.", "logo_bg_ok": "✓ The background behind the logo is a flat colour.", "logo_bg_bad": "✗ The background behind the logo is not a flat colour. Place the logo on a plain area or change the background.", "img_stretched": "Note: this image is stretched (its proportions differ from the original).", "fg_brand": "House style", "fg_system": "System", "fg_more": "More fonts", "fg_mine": "My fonts", "font_upload_opt": "＋ Own font…", "font_missing": "{naam} (not available)", "font_delete": "Remove this font", "font_confirm_delete": "Remove this font? Text that uses it falls back to another font.", "font_added": "Font added: {naam}.", "font_added_n": "{n} fonts added: {namen}.", "font_licence_note": "Check the licence: \"personal use only\" does not cover a flyer that you distribute.", "font_err_type": "Only fonts (.ttf, .otf, .woff, .woff2) and zip files can be added.", "font_err_size": "This file is too large (a font up to 8 MB, a zip up to 30 MB).", "font_err_read": "\"{naam}\" is not a valid font and was skipped.", "font_err_zip": "The zip file could not be read or contains no fonts.", "font_err_nozip": "This browser cannot unpack a zip file. Unpack it yourself and upload the font.", "font_err_many": "A zip with many fonts: only the first {n} were added.", "font_err_store": "The font works now, but could not be saved in this browser; after closing the page you will have to upload it again.", "font_err_quota": "There is no room left for your own fonts (40 MB at most). Remove a few first.", "ph_short": "Enter a search term (at least 2 characters).", "ph_searching": "Searching…", "ph_none": "Nothing found. Try another word (Dutch or English).", "ph_total": "{n} results", "ph_by": "by {user}", "ph_adding": "Fetching image…", "ph_added": "✓ Added: image by {user} via Pixabay.", "ph_err": "Pixabay cannot be reached. Try again later.", "ph_key_saved": "✓ Key checked and saved.", "ph_key_cleared": "Key removed.", "ph_key_confirm_clear": "Remove the Pixabay key?", "ph_source": "Source: Pixabay, {user}", "ph_open": "Pixabay page ↗", "ph_type_all": "All", "ph_type_photo": "Photos", "ph_type_illustration": "Illustrations", "ph_type_vector": "Vectors", "gast_d7": "7 days", "gast_d30": "30 days", "gast_d90": "90 days", "gast_d365": "1 year", "gast_d0": "Unlimited (until you revoke it)", "gast_make": "Create link", "gast_made": "Guest link created. Copy it now: it is shown only once.", "gast_copy": "Copy", "gast_copied": "✓ Copied", "gast_none": "No guest links yet.", "gast_active": "Active", "gast_expired": "Expired", "gast_revoked": "Revoked", "gast_by": "by {naam}", "gast_created": "created {datum}", "gast_expires": "expires {datum}", "gast_never": "does not expire", "gast_last": "last used {datum}", "gast_unused": "not used yet", "gast_opened": "opened {n}×", "gast_revoke": "Revoke", "gast_delete": "Delete", "gast_confirm_revoke": "Revoke this guest link? Whoever uses it can no longer continue.", "gast_confirm_delete": "Remove this guest link from the list?", "gast_err": "That did not work. Try again.", "gast_label_req": "Give the guest link a name (who is it for?)."};
 const LOGO_TALEN = {"Chinese": "Chinese", "Danish": "Danish", "Dutch": "Dutch", "English": "English", "Farsi": "Farsi", "French": "French", "French Canadian": "French Canadian", "Gaelic": "Gaelic", "German": "German", "Italian": "Italian", "Norwegian": "Norwegian", "Polish": "Polish", "Portuguese": "Portuguese", "Russian": "Russian", "Spanish": "Spanish", "Swedish": "Swedish", "Thai": "Thai", "Welsh": "Welsh"}, LOGO_BG = {"Green": "Green", "White": "White", "Transparent": "Transparent"}, LOGO_LN = {"Green": "Green", "White": "White", "Black": "Black"};
 const ZINNEN = <?= json_encode($zinnen, $json) ?>;
 const LINKS = <?= json_encode($links, $json) ?>;
@@ -236,15 +389,20 @@ const FORMATEN = [
   { id: 'sq', naam: UI.fmt_square, px: [1080, 1080] },
   { id: 'story', naam: UI.fmt_story, px: [1080, 1920] },
 ];
+// Fonts: built-in open fonts (vendor/fonts), uploading your own (ttf/otf/woff/woff2/zip), keeping them in IndexedDB of this browser and getting them ready for drawing and export
+const MEER = [['Abril Fatface', 'serif'], ['Amatic SC', 'cursive'], ['Anton', 'sans-serif'], ['Archivo Black', 'sans-serif'], ['Bebas Neue', 'sans-serif'], ['Caveat', 'cursive'], ['Dancing Script', 'cursive'],
+  ['Lato', 'sans-serif'], ['Lobster', 'cursive'], ['Lora', 'serif'], ['Merriweather', 'serif'], ['Montserrat', 'sans-serif'], ['Nunito', 'sans-serif'], ['Oswald', 'sans-serif'], ['Pacifico', 'cursive'],
+  ['Permanent Marker', 'cursive'], ['Playfair Display', 'serif'], ['Poppins', 'sans-serif'], ['Raleway', 'sans-serif'], ['Righteous', 'sans-serif'], ['Roboto', 'sans-serif']];
 const FONTS = [
-  ['"Open Sans", Arial, sans-serif', 'Open Sans'],
-  ['"Open Sans Condensed", "Arial Narrow", Arial, sans-serif', 'Open Sans Condensed'],
-  ['Arial, Helvetica, sans-serif', 'Arial'],
-  ['Georgia, serif', 'Georgia'],
-  ['"Times New Roman", Times, serif', 'Times New Roman'],
-  ['Verdana, Geneva, sans-serif', 'Verdana'],
-  ['"Courier New", monospace', 'Courier New'],
-];
+  ['"Open Sans", Arial, sans-serif', 'Open Sans', 'brand'],
+  ['"Open Sans Condensed", "Arial Narrow", Arial, sans-serif', 'Open Sans Condensed', 'brand'],
+  ['Arial, Helvetica, sans-serif', 'Arial', 'system'],
+  ['Georgia, serif', 'Georgia', 'system'],
+  ['"Times New Roman", Times, serif', 'Times New Roman', 'system'],
+  ['Verdana, Geneva, sans-serif', 'Verdana', 'system'],
+  ['"Courier New", monospace', 'Courier New', 'system'],
+].concat(MEER.map(m => ['"' + m[0] + '", ' + m[1], m[0], 'more']));
+const MIJN = [];                       // [{ family, faces: [{ key, weight, style, face, naam, size }] }]
 const KLEUREN = [GROEN, '#ffffff', '#000000', INK, '#6b7573', '#d9ebe8'];
 const uid = () => 'n' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -273,29 +431,34 @@ function maak(o) {
   const basis = { id: o.id || uid(), x: o.x || 0, y: o.y || 0, rotation: o.r || 0, opacity: o.o == null ? 1 : o.o, draggable: true, name: 'fe-item' };
   let n;
   switch (o.k) {
-    case 'tekst': n = new Konva.Text(Object.assign({}, basis, { text: o.t, fontFamily: o.ff, fontSize: o.fs, fontStyle: o.fst || 'normal', align: o.al || 'left', fill: o.fill, width: o.w, lineHeight: o.lh || 1.2 })); break;
+    case 'tekst': n = new Konva.Text(Object.assign({}, basis, { text: o.t, fontFamily: o.ff, fontSize: o.fs, fontStyle: o.fst || 'normal', align: o.al || 'left', fill: o.fill || undefined, width: o.w, lineHeight: o.lh || 1.2,
+      stroke: o.st || undefined, strokeWidth: o.sw || 0, fillAfterStrokeEnabled: true, lineJoin: 'round' }, schaduwAttrs(o.sh))); break;
     case 'rect': n = new Konva.Rect(Object.assign({}, basis, { width: o.w, height: o.h, fill: o.fill || undefined, stroke: o.st || undefined, strokeWidth: o.sw || 0, cornerRadius: o.cr || 0 })); break;
     case 'ellipse': n = new Konva.Ellipse(Object.assign({}, basis, { radiusX: o.rx, radiusY: o.ry, fill: o.fill || undefined, stroke: o.st || undefined, strokeWidth: o.sw || 0 })); break;
     case 'lijn': n = new Konva.Line(Object.assign({}, basis, { points: [0, 0, o.len, 0], stroke: o.st, strokeWidth: o.sw, hitStrokeWidth: Math.max(18, o.sw) })); break;
     case 'img': {
       const b = beelden.get(o.b);
-      n = new Konva.Image(Object.assign({}, basis, { image: b.img, width: o.w, height: o.h }));
-      n.setAttr('bid', o.b); break;
+      n = new Konva.Image(Object.assign({}, basis, { image: b.img, width: o.w, height: o.h, shadowEnabled: false }));   // Text: fill, border (drawn behind the fill) and shadow. A shadow exists only for text, never for logos or images.
+      n.setAttr('bid', o.b); n.setAttr('lg', o.lg == null ? /mail_afbeeldingen\/[0-9a-f]{32}_vol\.png/.test(b.src) : !!o.lg); n.setAttr('vv', o.vv == null ? true : !!o.vv); break;
     }
     default: return null;
   }
   n.setAttr('fk', o.k);
   bind(n);
+  if (o.k === 'tekst') laadFont(o.ff).then(() => hermeet(n));
   return n;
 }
+const schaduwAttrs = sh => sh ? { shadowEnabled: true, shadowColor: kleurOk(sh.c), shadowBlur: clamp(+sh.b || 0, 0, 200), shadowOffsetX: clamp(+sh.x || 0, -200, 200), shadowOffsetY: clamp(+sh.y || 0, -200, 200), shadowOpacity: clamp(sh.o == null ? 0.5 : +sh.o, 0.05, 1) } : { shadowEnabled: false };
+const schaduwUit = n => n.shadowEnabled() && n.shadowColor() ? { c: n.shadowColor(), b: n.shadowBlur(), x: n.shadowOffsetX(), y: n.shadowOffsetY(), o: n.shadowOpacity() } : null;
+const tekstFx = (n, s) => ({ strokeWidth: n.strokeWidth() * s, shadowBlur: n.shadowBlur() * s, shadowOffsetX: n.shadowOffsetX() * s, shadowOffsetY: n.shadowOffsetY() * s });
 function serialiseer(n) {
   const k = n.getAttr('fk');
   const o = { k, id: n.id(), x: n.x(), y: n.y(), r: n.rotation(), o: n.opacity() };
-  if (k === 'tekst') Object.assign(o, { t: n.text(), ff: n.fontFamily(), fs: n.fontSize(), fst: n.fontStyle(), al: n.align(), fill: n.fill(), w: n.width(), lh: n.lineHeight() });
+  if (k === 'tekst') Object.assign(o, { t: n.text(), ff: n.fontFamily(), fs: n.fontSize(), fst: n.fontStyle(), al: n.align(), fill: n.fill() || '', w: n.width(), lh: n.lineHeight(), st: n.stroke() || '', sw: n.strokeWidth() || 0, sh: schaduwUit(n) });
   else if (k === 'rect') Object.assign(o, { w: n.width(), h: n.height(), fill: n.fill() || '', st: n.stroke() || '', sw: n.strokeWidth(), cr: n.cornerRadius() });
   else if (k === 'ellipse') Object.assign(o, { rx: n.radiusX(), ry: n.radiusY(), fill: n.fill() || '', st: n.stroke() || '', sw: n.strokeWidth() });
   else if (k === 'lijn') Object.assign(o, { len: n.points()[2], st: n.stroke(), sw: n.strokeWidth() });
-  else if (k === 'img') Object.assign(o, { w: n.width(), h: n.height(), b: n.getAttr('bid') });
+  else if (k === 'img') Object.assign(o, { w: n.width(), h: n.height(), b: n.getAttr('bid'), lg: n.getAttr('lg') ? 1 : 0, vv: n.getAttr('vv') ? 1 : 0 });
   return o;
 }
 function bind(n) {
@@ -312,10 +475,11 @@ function bakeer(n, eind) {
   if (k === 'tekst') {
     const a = tr.getActiveAnchor();
     if (a === 'middle-left' || a === 'middle-right') n.setAttrs({ width: Math.max(40, n.width() * sx), scaleX: 1, scaleY: 1 });
-    else if (a && a !== 'rotater') { const s = Math.max(sx, sy); n.setAttrs({ fontSize: clamp(n.fontSize() * s, 4, 600), width: Math.max(40, n.width() * s), scaleX: 1, scaleY: 1 }); }
+    else if (a && a !== 'rotater') { const s = Math.max(sx, sy); n.setAttrs(Object.assign({ fontSize: clamp(n.fontSize() * s, 4, 600), width: Math.max(40, n.width() * s), scaleX: 1, scaleY: 1 }, tekstFx(n, s))); }
     else if (eind) n.setAttrs({ scaleX: 1, scaleY: 1 });
   } else if (eind || k === 'lijn') {
-    if (k === 'rect' || k === 'img') n.setAttrs({ width: Math.max(4, n.width() * sx), height: Math.max(4, n.height() * sy), scaleX: 1, scaleY: 1 });
+    if (k === 'img' && (n.getAttr('lg') || n.getAttr('vv'))) { const s = Math.max(sx, sy); n.setAttrs({ width: Math.max(4, n.width() * s), height: Math.max(4, n.height() * s), scaleX: 1, scaleY: 1 }); }
+    else if (k === 'rect' || k === 'img') n.setAttrs({ width: Math.max(4, n.width() * sx), height: Math.max(4, n.height() * sy), scaleX: 1, scaleY: 1 });
     else if (k === 'ellipse') n.setAttrs({ radiusX: Math.max(2, n.radiusX() * sx), radiusY: Math.max(2, n.radiusY() * sy), scaleX: 1, scaleY: 1 });
     else if (k === 'lijn') { const p = n.points(); n.points([0, 0, Math.max(10, p[2] * sx), 0]); n.setAttrs({ scaleX: 1, scaleY: 1 }); }
   }
@@ -367,7 +531,7 @@ function schaalItems(oud, nieuw) {
   content.children.slice().forEach(n => {
     const k = n.getAttr('fk');
     n.x(n.x() * rx); n.y(n.y() * ry);
-    if (k === 'tekst') n.setAttrs({ fontSize: n.fontSize() * s, width: n.width() * s });
+    if (k === 'tekst') n.setAttrs(Object.assign({ fontSize: n.fontSize() * s, width: n.width() * s }, tekstFx(n, s)));
     else if (k === 'rect' || k === 'img') n.setAttrs({ width: n.width() * s, height: n.height() * s, cornerRadius: k === 'rect' ? n.cornerRadius() * s : 0, strokeWidth: k === 'rect' ? n.strokeWidth() * s : 0 });
     else if (k === 'ellipse') n.setAttrs({ radiusX: n.radiusX() * s, radiusY: n.radiusY() * s, strokeWidth: n.strokeWidth() * s });
     else if (k === 'lijn') { n.points([0, 0, n.points()[2] * s, 0]); n.strokeWidth(n.strokeWidth() * s); }
@@ -382,13 +546,20 @@ function wijzigFormaat() {
 }
 
 // ---------------------------------------------------------------- Selection and the properties panel
+const HOEKEN = ['top-left', 'top-right', 'bottom-left', 'bottom-right'], ALLE = ['top-left', 'top-center', 'top-right', 'middle-right', 'middle-left', 'bottom-left', 'bottom-center', 'bottom-right'];
+function vastVerhouding(n) { return n.getAttr('fk') === 'img' && !!(n.getAttr('lg') || n.getAttr('vv')); }
+function zetAnkers(n) {
+  const k = n.getAttr('fk');
+  tr.enabledAnchors(k === 'lijn' ? ['middle-left', 'middle-right'] : k === 'tekst' ? ['top-left', 'top-right', 'middle-left', 'middle-right', 'bottom-left', 'bottom-right'] : k === 'img' ? (vastVerhouding(n) ? HOEKEN : ALLE) : ALLE);
+  tr.keepRatio(!(k === 'img' && !vastVerhouding(n)));
+}
 function kies(n) {
   gekozen = n; tr.nodes(n ? [n] : []);
   if (n) {
     const k = n.getAttr('fk');
-    tr.enabledAnchors(k === 'lijn' ? ['middle-left', 'middle-right'] : k === 'tekst' ? ['top-left', 'top-right', 'middle-left', 'middle-right', 'bottom-left', 'bottom-right'] : ['top-left', 'top-center', 'top-right', 'middle-right', 'middle-left', 'bottom-left', 'bottom-center', 'bottom-right']);
+    zetAnkers(n);
   }
-  uiLaag.batchDraw(); vulPaneel();
+  uiLaag.batchDraw(); vulPaneel(); planLagen();
 }
 function stijl(n) { const s = n.fontStyle() || ''; return { vet: /bold/.test(s), cur: /italic/.test(s) }; }
 function zetStijl(n, vet, cur) { n.fontStyle([cur ? 'italic' : '', vet ? 'bold' : ''].filter(Boolean).join(' ') || 'normal'); }
@@ -402,11 +573,14 @@ function vulPaneel() {
   if (k === 'tekst') {
     $('fe-sec-tekst').style.display = '';
     if (document.activeElement !== $('fe-tekst')) $('fe-tekst').value = n.text();
-    $('fe-font').value = FONTS.some(f => f[0] === n.fontFamily()) ? n.fontFamily() : FONTS[0][0];
+    zetFontKeuze(n.fontFamily());
     if (document.activeElement !== $('fe-grootte')) $('fe-grootte').value = Math.round(n.fontSize() * PT() * 10) / 10;
     const st = stijl(n); $('fe-vet').classList.toggle('aan', st.vet); $('fe-cursief').classList.toggle('aan', st.cur);
     document.querySelectorAll('[data-al]').forEach(b => b.classList.toggle('aan', b.dataset.al === n.align()));
-    $('fe-kleur').value = kleurOk(n.fill()); $('fe-lh').value = n.lineHeight();
+    $('fe-kleur').value = kleurOk(n.fill()); $('fe-geenkleur').checked = !n.fill(); $('fe-lh').value = n.lineHeight();
+    $('fe-trand').value = kleurOk(n.stroke()); $('fe-trandd').value = Math.round(n.strokeWidth() || 0);
+    const sh = schaduwUit(n); $('fe-schaduw').checked = !!sh; $('fe-sch-opties').style.display = sh ? '' : 'none';
+    if (sh) { $('fe-sch-kleur').value = kleurOk(sh.c); $('fe-sch-blur').value = Math.round(sh.b); $('fe-sch-x').value = Math.round(sh.x); $('fe-sch-y').value = Math.round(sh.y); $('fe-sch-dek').value = Math.round(sh.o * 100); }
   } else if (k === 'rect' || k === 'ellipse') {
     $('fe-sec-vorm').style.display = '';
     $('fe-vul').value = kleurOk(n.fill()); $('fe-geenvul').checked = !n.fill();
@@ -417,20 +591,92 @@ function vulPaneel() {
     $('fe-lijnkleur').value = kleurOk(n.stroke()); $('fe-lijndikte').value = Math.round(n.strokeWidth());
   } else if (k === 'img') {
     $('fe-sec-img').style.display = '';
-    const b = beelden.get(n.getAttr('bid')), el = b && b.img;
+    const b = beelden.get(n.getAttr('bid')), el = b && b.img, logo = !!n.getAttr('lg');
     if (el && afm.print) {
       const dpi = Math.round(el.naturalWidth / (n.width() * Math.abs(n.scaleX()) / 96));
       const kl = dpi >= 250 ? UI.dpi_good : dpi >= 150 ? UI.dpi_ok : UI.dpi_low;
       $('fe-img-info').innerHTML = fmt(UI.img_info, { w: el.naturalWidth, h: el.naturalHeight, dpi }) + '<br><b>' + esc(kl) + '</b>';
     } else if (el) $('fe-img-info').textContent = fmt(UI.img_info_px, { w: el.naturalWidth, h: el.naturalHeight });
+    const bron = b && b.bron;
+    $('fe-img-bron').innerHTML = bron ? esc(fmt(UI.ph_source, { user: bron.user || '—' })) + (/^https?:\/\//.test(bron.url || '') ? ' · <a href="' + esc(bron.url) + '" target="_blank" rel="noopener noreferrer">' + esc(UI.ph_open) + '</a>' : '') : '';
+    $('fe-img-lock-veld').style.display = logo ? 'none' : ''; $('fe-img-lock').checked = !!n.getAttr('vv');
+    $('fe-img-breedte-label').textContent = UI.img_width_label + ' (' + (afm.print ? UI.img_unit_mm : UI.img_unit_px) + ')';
+    if (document.activeElement !== $('fe-img-breedte')) $('fe-img-breedte').value = Math.round((afm.print ? n.width() / PX_MM : n.width()) * 10) / 10;
+    const nr = el ? el.naturalHeight / el.naturalWidth : 0, uitgerekt = nr && Math.abs((n.height() / n.width()) / nr - 1) > 0.02;
+    $('fe-img-herstel-veld').style.display = uitgerekt ? '' : 'none'; $('fe-img-herstel-tekst').textContent = uitgerekt ? UI.img_stretched : '';
+    const mb = [];
+    if (logo) mb.push('<div class="fe-hint">' + esc(UI.logo_ratio) + '</div>');
+    if (logo && b && heeftTransparantie(b)) mb.push('<div class="fe-melding info" style="margin:8px 0 0;">' + esc(UI.logo_transparent) + '</div><div id="fe-bgcheck" class="fe-hint" role="status" style="margin-top:6px;"></div>');
+    $('fe-logo-meldingen').style.display = mb.length ? '' : 'none'; $('fe-logo-meldingen').innerHTML = mb.join('');
+    if (logo && b && heeftTransparantie(b)) planBgCheck(n);
   }
+}
+
+// ---------------------------------------------------------------- Checks whether the background behind a transparent logo is flat: the page without the logo (and whatever lies above it) is rendered small and measured where the logo is opaque.
+function heeftTransparantie(b) {
+  if (b.transp != null) return b.transp;
+  const seg = String(b.naam || '').replace(/\.png$/i, '').split(' - '), cat = seg.length >= 3 && / Background$/.test(seg[2]);
+  let t = cat ? /^Transparent/.test(seg[2]) : false;
+  if (!cat && b.img && b.img.naturalWidth) {
+    try {
+      const w = Math.min(64, b.img.naturalWidth), h = Math.min(64, b.img.naturalHeight), c = document.createElement('canvas'); c.width = w; c.height = h;
+      const x = c.getContext('2d'); x.drawImage(b.img, 0, 0, w, h);
+      const d = x.getImageData(0, 0, w, h).data; let k = 0; for (let i = 3; i < d.length; i += 4) if (d[i] < 128) k++;
+      t = k > w * h * 0.15;
+    } catch (e) { t = false; }
+  }
+  return b.transp = t;
+}
+let bgTimer = null;
+function planBgCheck(n) { clearTimeout(bgTimer); bgTimer = setTimeout(() => { if (gekozen === n && $('fe-bgcheck')) { const r = achtergrondEgaal(n); if ($('fe-bgcheck') && gekozen === n && r !== null) { $('fe-bgcheck').className = 'fe-hint'; $('fe-bgcheck').style.color = r ? '#1d7a3e' : '#b3261e'; $('fe-bgcheck').textContent = r ? UI.logo_bg_ok : UI.logo_bg_bad; } } }, 250); }
+function achtergrondEgaal(n) {
+  try {
+    const alle = content.children.slice(), vis = alle.map(c => c.visible()), idx = alle.indexOf(n), r = Math.min(0.5, 320 / Math.max(afm.w, afm.h));
+    alle.forEach((c, i) => c.visible(i < idx));
+    const bg = maakCanvas(r);
+    alle.forEach(c => c.visible(c === n)); paginaLaag.hide();
+    const mk = maakCanvas(r);
+    paginaLaag.show(); alle.forEach((c, i) => c.visible(vis[i])); content.batchDraw();
+    const w = bg.width, h = bg.height, B = bg.getContext('2d').getImageData(0, 0, w, h).data, K = mk.getContext('2d').getImageData(0, 0, w, h).data, pts = [];
+    for (let i = 0; i < K.length; i += 4) if (K[i + 3] > 160) pts.push(i);
+    if (pts.length < 30) return null;
+    let mr = 0, mg = 0, mb = 0; pts.forEach(i => { mr += B[i]; mg += B[i + 1]; mb += B[i + 2]; }); mr /= pts.length; mg /= pts.length; mb /= pts.length;
+    let ver = 0; pts.forEach(i => { if (Math.max(Math.abs(B[i] - mr), Math.abs(B[i + 1] - mg), Math.abs(B[i + 2] - mb)) > 24) ver++; });
+    return ver / pts.length < 0.04;
+  } catch (e) { return null; }
+}
+
+// ---------------------------------------------------------------- Layers panel: list of all elements, foreground on top; select, move up/down and drag
+let lagenFrame = 0;
+function planLagen() { if (lagenFrame) return; lagenFrame = requestAnimationFrame(() => { lagenFrame = 0; tekenLagen(); }); }
+function laagNaam(n) {
+  const k = n.getAttr('fk');
+  if (k === 'tekst') return (n.text() || '').replace(/\s+/g, ' ').trim().slice(0, 40) || UI.k_text;
+  if (k === 'rect') return UI.k_rect; if (k === 'ellipse') return UI.k_ellipse; if (k === 'lijn') return UI.k_line;
+  const b = beelden.get(n.getAttr('bid')), nm = ((b && b.naam) || '').replace(/\.(png|jpe?g|webp|gif)$/i, '');
+  return (n.getAttr('lg') ? UI.k_logo : UI.k_image) + (nm ? ': ' + nm : '');
+}
+const LAAGICOON = { tekst: 'Aa', rect: '▭', ellipse: '◯', lijn: '—', img: '🖼' };
+function tekenLagen() {
+  const box = $('fe-lagenlijst'); if (!box) return;
+  const items = content.children.slice().reverse();
+  if (!items.length) { box.innerHTML = '<div class="fe-hint">' + esc(UI.layers_empty) + '</div>'; return; }
+  box.innerHTML = items.map((n, i) => '<div class="fe-laag' + (n === gekozen ? ' actief' : '') + '" role="listitem" draggable="true" data-id="' + esc(n.id()) + '"><span class="fe-licoon">' + (n.getAttr('lg') ? '🏷' : LAAGICOON[n.getAttr('fk')] || '?') + '</span><span class="fe-lnaam" title="' + esc(laagNaam(n)) + '">' + esc(laagNaam(n)) + '</span>'
+    + '<button class="secondary" data-lv="up" title="' + esc(UI.layers_up) + '" aria-label="' + esc(UI.layers_up) + '"' + (i === 0 ? ' disabled' : '') + '>▲</button><button class="secondary" data-lv="down" title="' + esc(UI.layers_down) + '" aria-label="' + esc(UI.layers_down) + '"' + (i === items.length - 1 ? ' disabled' : '') + '>▼</button></div>').join('');
+}
+function laagVerplaats(n, d) { const i = n.zIndex(), nieuw = clamp(i + d, 0, content.children.length - 1); if (nieuw === i) return; n.zIndex(nieuw); content.batchDraw(); snapshot(); tekenLagen(); }
+function laagNaast(n, doel, boven) {
+  if (!n || !doel || n === doel) return;
+  const rest = content.children.filter(c => c !== n), q = rest.indexOf(doel) + (boven ? 1 : 0);
+  if (n.zIndex() === q) return;
+  n.zIndex(q); content.batchDraw(); snapshot(); tekenLagen();
 }
 
 // ---------------------------------------------------------------- Undo and autosave (in this browser)
 function maakDoc(metData) {
   const items = content.children.map(serialiseer), imgs = {};
   let weggelaten = 0;
-  items.forEach(o => { if (o.k === 'img') { const b = beelden.get(o.b); if (b) { if (!metData && /^data:/.test(b.src)) weggelaten++; else imgs[o.b] = { src: b.src, naam: b.naam || '' }; } } });
+  items.forEach(o => { if (o.k === 'img') { const b = beelden.get(o.b); if (b) { if (!metData && /^data:/.test(b.src)) weggelaten++; else imgs[o.b] = { src: b.src, naam: b.naam || '', bron: b.bron || null }; } } });
   return { v: 1, naam: $('fe-naam').value, p: pagina, items: metData ? items : items.filter(o => o.k !== 'img' || imgs[o.b]), imgs, weggelaten };
 }
 function snapshot() {
@@ -438,7 +684,7 @@ function snapshot() {
   const s = JSON.stringify({ p: pagina, naam: $('fe-naam').value, items: content.children.map(serialiseer) });
   if (hist[hpos] === s) return;
   hist.length = hpos + 1; hist.push(s); if (hist.length > 120) hist.shift(); hpos = hist.length - 1;
-  zetKnoppen(); planAuto();
+  zetKnoppen(); planAuto(); planLagen();
 }
 function planSnapshot() { clearTimeout(histTimer); histTimer = setTimeout(snapshot, 450); }
 function zetKnoppen() { $('fe-undo').disabled = hpos <= 0; $('fe-redo').disabled = hpos >= hist.length - 1; }
@@ -448,7 +694,7 @@ function herstelStaat(s) {
   zetPagina(st.p, true);
   content.destroyChildren(); kies(null);
   st.items.forEach(o => { const n = maak(o); if (n) content.add(n); });
-  bezig = false; content.batchDraw(); zetKnoppen(); planAuto();
+  bezig = false; content.batchDraw(); zetKnoppen(); planAuto(); planLagen();
 }
 function undo() { clearTimeout(histTimer); snapshot(); if (hpos > 0) { hpos--; herstelStaat(hist[hpos]); } }
 function redo() { if (hpos < hist.length - 1) { hpos++; herstelStaat(hist[hpos]); } }
@@ -461,8 +707,9 @@ function planAuto() {
 }
 async function herstelDoc(doc) {
   for (const id of Object.keys(doc.imgs || {})) {
-    try { const img = await laadImg(doc.imgs[id].src); beelden.set(id, { src: doc.imgs[id].src, img, naam: doc.imgs[id].naam }); } catch (e) { /* image cannot be restored: leave it out */ }
+    try { const img = await laadImg(doc.imgs[id].src); beelden.set(id, { src: doc.imgs[id].src, img, naam: doc.imgs[id].naam, bron: doc.imgs[id].bron || null }); } catch (e) { /* image cannot be restored: leave it out */ }
   }
+  await Promise.race([Promise.all([...new Set((doc.items || []).filter(o => o.k === 'tekst').map(o => o.ff))].map(laadFont)), new Promise(r => setTimeout(r, 3000))]);
   bezig = true;
   $('fe-naam').value = doc.naam || '';
   zetPagina(doc.p, true);
@@ -494,12 +741,12 @@ function nieuweVorm(soort, pos) {
     : { k: 'lijn', len: Math.round(w * 0.5), st: GROEN, sw: Math.max(2, Math.round(w * 0.006)), x: s.x, y: s.y };
   return plaats(maak(o), pos);
 }
-async function voegAfbeeldingToe(src, naam, pos, breedte) {
+async function voegAfbeeldingToe(src, naam, pos, breedte, opties) {
   const img = await laadImg(src), id = 'b' + uid();
-  beelden.set(id, { src, img, naam: naam || '' });
+  beelden.set(id, { src, img, naam: naam || '', bron: (opties && opties.bron) || null });
   const nw = img.naturalWidth, nh = img.naturalHeight, s = breedte && !pos ? { x: afm.w * 0.08, y: afm.h * 0.04 } : startPos();
   const f = breedte ? (afm.w * breedte) / nw : Math.min(1, (afm.w * 0.6) / nw, (afm.h * 0.6) / nh);   // logos get a fixed width (share of the page), photos fit within 60% of the page
-  return plaats(maak({ k: 'img', b: id, w: Math.max(20, Math.round(nw * f)), h: Math.max(20, Math.round(nh * f)), x: s.x, y: s.y }), pos);
+  return plaats(maak({ k: 'img', b: id, w: Math.max(20, Math.round(nw * f)), h: Math.max(20, Math.round(nh * f)), x: s.x, y: s.y, lg: opties && opties.logo ? 1 : 0, vv: 1 }), pos);
 }
 function leesBestand(f) {
   return new Promise((ok, fout) => {
@@ -529,7 +776,7 @@ function melding(tekst, soort, html) { $('fe-melding').innerHTML = tekst ? `<div
 
 // ---------------------------------------------------------------- C.A. logos (catalogue and import through the api)
 let logoData = null, logoZicht = [];
-const api = async (actie, opties) => { const r = await fetch(API + '?action=' + actie, Object.assign({ credentials: 'same-origin', cache: 'no-store' }, opties || {})); let d = {}; try { d = await r.json(); } catch (e) { /* no JSON back: the caller looks at the status code */ } return { ok: r.ok, status: r.status, data: d }; };
+const api = async (actie, opties) => { const r = await fetch(API + '?action=' + actie + GASTQ, Object.assign({ credentials: 'same-origin', cache: 'no-store' }, opties || {})); let d = {}; try { d = await r.json(); } catch (e) { /* no JSON back: the caller looks at the status code */ } return { ok: r.ok, status: r.status, data: d }; };
 const post = (actie, body) => api(actie, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 function splits(n) { const p = n.replace(/\.png$/, '').split(' - '); return { naam: n, taal: p[0], lijn: (p[1] || '').replace(' Outline', ''), achtergrond: (p[2] || '').replace(' Background', ''), variant: p[3] || '' }; }
 function vulKeuze(id, waarden, namen, alle, kies) {
@@ -557,7 +804,7 @@ async function voegLogoToe(naam, pos) {
   const r = await post('logo_importeren', { naam });
   if (!r.ok) { $('fe-logo-status').textContent = ''; melding(r.data.error || UI.err_logo, 'fout'); return; }
   try {
-    await voegAfbeeldingToe(r.data.src, naam, pos, 0.28);
+    await voegAfbeeldingToe(r.data.src, naam, pos, 0.28, { logo: true });
     $('fe-logo-status').textContent = UI.logo_added;
   } catch (e) { $('fe-logo-status').textContent = ''; melding(UI.err_logo, 'fout'); }
 }
@@ -576,6 +823,255 @@ function voegZinToe(code, pos) {
   if (pos) { n.x(clamp(pos.x - w / 2, 0, afm.w - w)); n.y(clamp(pos.y - h / 2, 0, afm.h - h)); }
   else n.y(afm.h - MARGE5() * 2 - h);
   kies(n); snapshot();
+}
+
+// ---------------------------------------------------------------- Fonts: built-in open fonts (vendor/fonts), uploading your own (ttf/otf/woff/woff2/zip), keeping them in IndexedDB of this browser and getting them ready for drawing and export
+let fontNaarSelectie = false;
+const alleFonts = () => FONTS.concat(MIJN.map(f => ['"' + f.family + '", sans-serif', f.family, 'mine']));
+const fontNaam = css => ((String(css).match(/^\s*"([^"]+)"/) || String(css).match(/^\s*([^,"]+)/) || [])[1] || '').trim();
+function laadFont(css) {
+  const f = fontNaam(css); if (!f || !document.fonts || !document.fonts.load) return Promise.resolve();
+  return Promise.all(['400', '700', 'italic 400', 'italic 700'].map(v => document.fonts.load(v + ' 16px "' + f + '"', 'Abc').catch(() => []))).then(() => {}, () => {});
+}
+function hermeet(n) { try { if (n._setTextData) n._setTextData(); const l = n.getLayer(); if (l) { l.batchDraw(); tr.forceUpdate(); } } catch (e) { /* font or element cannot be restored or read: skip */ } }
+function fontKlaar(n) { return laadFont(n.fontFamily()).then(() => hermeet(n)); }
+async function fontsKlaar() {
+  const nodes = content.children.filter(n => n.getAttr('fk') === 'tekst');
+  await Promise.race([Promise.all([...new Set(nodes.map(n => n.fontFamily()))].map(laadFont)), new Promise(r => setTimeout(r, 4000))]);
+  nodes.forEach(hermeet);
+}
+function bouwFontSelect() {
+  const sel = $('fe-font'), alle = alleFonts(), grp = (id, label) => { const g = alle.filter(f => f[2] === id); return g.length ? '<optgroup label="' + esc(label) + '">' + g.map(f => '<option value="' + esc(f[0]) + '">' + esc(f[1]) + '</option>').join('') + '</optgroup>' : ''; };
+  const huidig = sel.value;
+  sel.innerHTML = grp('brand', UI.fg_brand) + grp('system', UI.fg_system) + grp('more', UI.fg_more) + grp('mine', UI.fg_mine) + '<option value="__upload__">' + esc(UI.font_upload_opt) + '</option>';
+  if (huidig && Array.from(sel.options).some(o => o.value === huidig)) sel.value = huidig;
+}
+function zetFontKeuze(css) {
+  const sel = $('fe-font'); Array.from(sel.options).forEach(o => { if (o.dataset.tijdelijk && o.value !== css) o.remove(); });
+  if (!Array.from(sel.options).some(o => o.value === css)) { const o = document.createElement('option'); o.value = css; o.textContent = fmt(UI.font_missing, { naam: fontNaam(css) || css }); o.dataset.tijdelijk = '1'; sel.insertBefore(o, sel.firstChild); }
+  sel.value = css;
+}
+function toonTab(naam) {
+  document.querySelectorAll('.fe-tabs button').forEach(x => x.classList.toggle('actief', x.dataset.tab === naam));
+  document.querySelectorAll('[id^="fe-tab-"]').forEach(d => { d.style.display = d.id === 'fe-tab-' + naam ? '' : 'none'; });
+  if (naam === 'logos') laadLogos();
+  if (naam === 'fotos') laadFotos();
+}
+function tekenFontLijst() {
+  const box = $('fe-font-lijst');
+  box.innerHTML = MIJN.length ? '<strong style="font-size:13px;">' + esc(UI.fg_mine) + ' (' + MIJN.length + ')</strong>' + MIJN.map(f => '<div class="fe-laag" style="cursor:default;"><span class="fe-lnaam" style="font-family:\'' + esc(f.family) + '\', sans-serif; font-size:16px;" title="' + esc(f.family) + '">' + esc(f.family) + '</span><button class="secondary" data-del="' + esc(f.family) + '" title="' + esc(UI.font_delete) + '" aria-label="' + esc(UI.font_delete) + '">🗑</button></div>').join('') : '<div class="fe-hint">You have no fonts of your own yet.</div>';
+}
+const isFontBestand = f => /\.(ttf|otf|woff2?|zip)$/i.test(f.name || '');
+// Reads the name (family and style) from the name table of a TrueType/OpenType file; for woff/woff2 the name comes from the file name
+function sfntNamen(buf) {
+  const dv = new DataView(buf), tag = dv.getUint32(0);
+  if (!(tag === 0x00010000 || tag === 0x4f54544f || tag === 0x74727565)) throw new Error('sfnt');
+  const n = dv.getUint16(4); let off = 0;
+  for (let i = 0; i < n; i++) { const o = 12 + i * 16; if (dv.getUint32(o) === 0x6e616d65) { off = dv.getUint32(o + 8); break; } }
+  if (!off) throw new Error('name');
+  const count = dv.getUint16(off + 2), so = off + dv.getUint16(off + 4), ids = {};
+  for (let i = 0; i < count; i++) {
+    const r = off + 6 + i * 12, plat = dv.getUint16(r), lang = dv.getUint16(r + 4), id = dv.getUint16(r + 6), l = dv.getUint16(r + 8), o = so + dv.getUint16(r + 10);
+    if (id !== 1 && id !== 2 && id !== 16 && id !== 17) continue;
+    let t = '';
+    if (plat === 3 || plat === 0) for (let k = 0; k + 1 < l; k += 2) t += String.fromCharCode(dv.getUint16(o + k));
+    else if (plat === 1) for (let k = 0; k < l; k++) t += String.fromCharCode(dv.getUint8(o + k));
+    else continue;
+    const pr = plat === 3 && lang === 0x409 ? 3 : plat === 3 ? 2 : 1; if (!ids[id] || pr > ids[id].p) ids[id] = { p: pr, t };
+  }
+  const g = id => (ids[id] || {}).t || '';
+  return { fam: g(16) || g(1), sub: g(17) || g(2) };
+}
+function leesFontInfo(bestand, buf) {
+  const basis = bestand.replace(/\.[^.]+$/, '').replace(/_+/g, ' ');
+  let fam = '', sub = '';
+  try { const nm = sfntNamen(buf); fam = nm.fam; sub = nm.sub; } catch (e) { /* woff/woff2: de naam komt uit de bestandsnaam */ }
+  if (!fam) { const m = basis.match(/^(.*?)[\s-]+((?:(?:bold|black|heavy|semibold|extrabold|regular|normal|italic|oblique|light|thin|medium)[\s-]*)+)$/i); fam = m ? m[1] : basis; sub = m ? m[2] : ''; }
+  fam = fam.replace(/[^\p{L}\p{N} _-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Font';
+  if (alleFonts().some(f => f[2] !== 'mine' && f[1].toLowerCase() === fam.toLowerCase())) fam += ' eigen';
+  return { family: fam, weight: /bold|black|heavy/i.test(sub) ? 700 : 400, style: /italic|oblique/i.test(sub) ? 'italic' : 'normal' };
+}
+// Minimal zip reader: central directory, stored and deflated files, with limits against oversized results
+function leesZip(buf) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf); let e = -1;
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error('zip');
+  const n = dv.getUint16(e + 10, true), uit = []; let p = dv.getUint32(e + 16, true);
+  for (let i = 0; i < n && p + 46 <= buf.byteLength; i++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+    uit.push({ flags: dv.getUint16(p + 8, true), meth: dv.getUint16(p + 10, true), csz: dv.getUint32(p + 20, true), usz: dv.getUint32(p + 24, true), lo: dv.getUint32(p + 42, true), naam: new TextDecoder('utf-8').decode(u8.subarray(p + 46, p + 46 + nl)) });
+    p += 46 + nl + xl + cl;
+  }
+  return uit;
+}
+async function zipPak(buf, ent, max) {
+  const dv = new DataView(buf); if (dv.getUint32(ent.lo, true) !== 0x04034b50) throw new Error('zip');
+  const s = ent.lo + 30 + dv.getUint16(ent.lo + 26, true) + dv.getUint16(ent.lo + 28, true), data = new Uint8Array(buf, s, ent.csz);
+  if (ent.meth === 0) { if (ent.csz > max) throw new Error('groot'); return data.slice().buffer; }
+  if (ent.meth !== 8) throw new Error('methode');
+  const rd = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), delen = []; let tot = 0;
+  for (;;) { const r = await rd.read(); if (r.done) break; tot += r.value.length; if (tot > max) { rd.cancel(); throw new Error('groot'); } delen.push(r.value); }
+  const uit = new Uint8Array(tot); let q = 0; delen.forEach(d => { uit.set(d, q); q += d.length; });
+  return uit.buffer;
+}
+// IndexedDB: eigen lettertypen per gebruiker (of per gastlink) in deze browser
+const dbOpen = () => new Promise((ok, fout) => {
+  if (!window.indexedDB) return fout(new Error('idb'));
+  const r = indexedDB.open('fe-fonts-v1', 1); r.onupgradeneeded = () => r.result.createObjectStore('fonts', { keyPath: 'key' }); r.onsuccess = () => ok(r.result); r.onerror = () => fout(r.error);
+});
+const dbDoe = (modus, fn) => dbOpen().then(db => new Promise((ok, fout) => { const t = db.transaction('fonts', modus), req = fn(t.objectStore('fonts')); t.oncomplete = () => { db.close(); ok(req && req.result); }; t.onerror = t.onabort = () => { db.close(); fout(t.error || new Error('idb')); }; }));
+async function registreerFont(info, bytes, naam, bewaar) {
+  const face = new FontFace(info.family, bytes, { weight: String(info.weight), style: info.style });
+  await face.load(); document.fonts.add(face);
+  let m = MIJN.find(x => x.family.toLowerCase() === info.family.toLowerCase());
+  if (!m) { m = { family: info.family, faces: [] }; MIJN.push(m); MIJN.sort((a, b) => a.family.localeCompare(b.family)); }
+  const key = AUTOKEY + '|' + info.family + '|' + info.weight + '|' + info.style, oud = m.faces.find(f => f.key === key);
+  if (oud) { document.fonts.delete(oud.face); m.faces = m.faces.filter(f => f !== oud); }
+  m.faces.push({ key, weight: info.weight, style: info.style, face, naam, size: bytes.byteLength });
+  if (bewaar) await dbDoe('readwrite', s => s.put({ key, scope: AUTOKEY, family: info.family, weight: info.weight, style: info.style, naam, data: bytes, t: Date.now() }));
+  return info.family;
+}
+async function laadMijnFonts() {
+  try {
+    const recs = (await dbDoe('readonly', s => s.getAll())) || [];
+    for (const r of recs.filter(x => x.scope === AUTOKEY)) { try { await registreerFont({ family: r.family, weight: r.weight, style: r.style }, r.data, r.naam, false); } catch (e) { /* font or element cannot be restored or read: skip */ } }
+  } catch (e) { /* no IndexedDB (for example a private window): your own fonts then only work during this session */ }
+  bouwFontSelect(); tekenFontLijst();
+}
+async function opgeslagenBytes() { try { return ((await dbDoe('readonly', s => s.getAll())) || []).filter(x => x.scope === AUTOKEY).reduce((a, r) => a + (r.data ? r.data.byteLength : 0), 0); } catch (e) { return 0; } }
+async function voegFontsToe(lijst) {
+  const gelukt = [], fouten = []; let nietBewaard = false;
+  const verwerk = async (naam, buf) => {
+    try {
+      if ((await opgeslagenBytes()) + buf.byteLength > 40 * 1048576) { fouten.push(UI.font_err_quota); return; }
+      const info = leesFontInfo(naam, buf); gelukt.push(await registreerFont(info, buf, naam, false));
+      try { await dbDoe('readwrite', s => s.put({ key: AUTOKEY + '|' + info.family + '|' + info.weight + '|' + info.style, scope: AUTOKEY, family: info.family, weight: info.weight, style: info.style, naam, data: buf, t: Date.now() })); } catch (e) { nietBewaard = true; }
+    } catch (e) { fouten.push(fmt(UI.font_err_read, { naam })); }
+  };
+  for (const f of Array.from(lijst)) {
+    const lc = ((f.name.match(/\.([a-z0-9]+)$/i) || [])[1] || '').toLowerCase();
+    if (!['ttf', 'otf', 'woff', 'woff2', 'zip'].includes(lc)) { fouten.push(UI.font_err_type); continue; }
+    if (f.size > (lc === 'zip' ? 30 : 8) * 1048576) { fouten.push(UI.font_err_size); continue; }
+    const buf = await f.arrayBuffer();
+    if (lc !== 'zip') { await verwerk(f.name, buf); continue; }
+    try {
+      const ent = leesZip(buf).filter(x => /\.(ttf|otf|woff2?)$/i.test(x.naam) && !/(^|\/)(__MACOSX\/|\._)/.test(x.naam) && !(x.flags & 1) && x.usz <= 8 * 1048576);
+      if (!ent.length) { fouten.push(UI.font_err_zip); continue; }
+      for (const x of ent.slice(0, 10)) { const naam = x.naam.split('/').pop(); let b; try { b = await zipPak(buf, x, 8 * 1048576); } catch (e) { fouten.push(fmt(UI.font_err_read, { naam })); continue; } await verwerk(naam, b); }
+      if (ent.length > 10) fouten.push(fmt(UI.font_err_many, { n: 10 }));
+    } catch (e) { fouten.push(typeof DecompressionStream === 'undefined' ? UI.font_err_nozip : UI.font_err_zip); }
+  }
+  bouwFontSelect(); tekenFontLijst();
+  const uniek = [...new Set(gelukt)];
+  if (nietBewaard) fouten.push(UI.font_err_store);
+  if (uniek.length) {
+    if (fontNaarSelectie && gekozen && gekozen.getAttr('fk') === 'tekst') { gekozen.fontFamily('"' + uniek[0] + '", sans-serif'); await fontKlaar(gekozen); vulPaneel(); snapshot(); }
+    melding('✓ ' + esc(fmt(uniek.length === 1 ? UI.font_added : UI.font_added_n, { naam: uniek[0], n: uniek.length, namen: uniek.join(', ') })) + '<br>' + esc(UI.font_licence_note) + (fouten.length ? '<br>' + fouten.map(esc).join('<br>') : ''), fouten.length ? 'info' : 'ok', true);
+  } else if (fouten.length) melding(fouten.join(' '), 'fout');
+  fontNaarSelectie = false;
+}
+async function verwijderFont(familie) {
+  const m = MIJN.find(x => x.family === familie); if (!m) return;
+  for (const f of m.faces) { try { document.fonts.delete(f.face); } catch (e) { /* weg */ } try { await dbDoe('readwrite', s => s.delete(f.key)); } catch (e) { /* weg */ } }
+  MIJN.splice(MIJN.indexOf(m), 1); bouwFontSelect(); tekenFontLijst();
+  content.children.forEach(n => { if (n.getAttr('fk') === 'tekst') hermeet(n); });
+  if (gekozen) vulPaneel();
+}
+
+// ---------------------------------------------------------------- Pixabay tab: the browser sends only search words and a number to our own server, which talks to Pixabay (the key stays on the server).
+const PX = { q: '', type: 'all', pagina: 0, bezig: false, status: null, n: 0 };
+const jsonPost = d => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
+async function laadFotos() {
+  const toon = (id, aan) => { $(id).style.display = aan ? '' : 'none'; };
+  if (!PX.status) {
+    const r = await api('pixabay_status');
+    if (!r.ok) { $('fe-ph-fout').textContent = r.data.error || UI.ph_err; ['fe-ph-zoek', 'fe-ph-geenkey', 'fe-ph-beheer'].forEach(id => toon(id, false)); toon('fe-ph-fout', true); return; }
+    PX.status = r.data;
+  }
+  const st = PX.status; toon('fe-ph-fout', false);
+  if (!$('fe-ph-type').options.length) $('fe-ph-type').innerHTML = [['all', UI.ph_type_all], ['photo', UI.ph_type_photo], ['illustration', UI.ph_type_illustration], ['vector', UI.ph_type_vector]].map(t => '<option value="' + t[0] + '">' + esc(t[1]) + '</option>').join('');
+  toon('fe-ph-zoek', st.gekoppeld); toon('fe-ph-geenkey', !st.gekoppeld); toon('fe-ph-beheer', st.beheer);
+  toon('fe-ph-key-actief', st.gekoppeld); toon('fe-ph-key-config', st.inConfig); toon('fe-ph-key-form', !st.inConfig); toon('fe-ph-key-wis', st.gekoppeld && !st.inConfig);
+}
+async function zoekFotos(meer) {
+  if (PX.bezig) return;
+  if (!meer) {
+    const q = $('fe-ph-q').value.trim();
+    if (q.length < 2) { $('fe-ph-status').textContent = UI.ph_short; return; }
+    PX.q = q; PX.type = $('fe-ph-type').value; PX.pagina = 0; PX.n = 0; $('fe-ph-grid').innerHTML = ''; $('fe-ph-meer').style.display = 'none';
+  }
+  PX.bezig = true; $('fe-ph-status').textContent = UI.ph_searching;
+  const r = await api('pixabay_zoeken&q=' + encodeURIComponent(PX.q) + '&type=' + encodeURIComponent(PX.type) + '&pagina=' + (PX.pagina + 1));
+  PX.bezig = false;
+  if (!r.ok) { $('fe-ph-status').textContent = r.data.error || UI.ph_err; return; }
+  PX.pagina = r.data.pagina; PX.n += r.data.hits.length;
+  $('fe-ph-grid').insertAdjacentHTML('beforeend', r.data.hits.map(h => '<button class="secondary" draggable="true" data-id="' + (+h.id) + '" title="' + esc(h.tags + ' — ' + fmt(UI.ph_by, { user: h.auteur })) + '"><img src="' + esc(h.voorbeeld) + '" alt="' + esc(h.tags) + '" loading="lazy" referrerpolicy="no-referrer" draggable="false" /></button>').join(''));
+  $('fe-ph-status').textContent = PX.n ? fmt(UI.ph_total, { n: r.data.totaal }) : UI.ph_none;
+  $('fe-ph-meer').style.display = r.data.meer ? '' : 'none';
+}
+async function voegPixabayToe(id, pos) {
+  melding(UI.ph_adding, 'info');
+  const r = await api('pixabay_importeren', jsonPost({ id }));
+  if (!r.ok) { melding(r.data.error || UI.ph_err, 'fout'); return; }
+  try {
+    await voegAfbeeldingToe(r.data.src, 'pixabay-' + r.data.id, pos, 0, { bron: { site: 'pixabay', id: r.data.id, user: r.data.auteur, url: r.data.pagina } });
+    melding(fmt(UI.ph_added, { user: r.data.auteur || '—' }), 'ok');
+  } catch (e) { melding(UI.err_read, 'fout'); }
+}
+async function pixabaySleutel(wissen) {
+  const k = wissen ? '' : $('fe-ph-key').value.trim();
+  if (!wissen && !k) return;
+  if (wissen && !confirm(UI.ph_key_confirm_clear)) return;
+  $('fe-ph-key').value = '';
+  const r = await api('pixabay_instellingen_bijwerken', jsonPost(wissen ? { wissen: true } : { sleutel: k }));
+  if (!r.ok) { melding(r.data.error || UI.ph_err, 'fout'); return; }
+  PX.status = null; await laadFotos(); melding(wissen ? UI.ph_key_cleared : UI.ph_key_saved, 'ok');
+}
+
+// ---------------------------------------------------------------- Manage guest links (only visible to those who may): list, new link (shown once, built in the browser), revoke, delete.
+const gastFormaat = (t, tijd) => new Intl.DateTimeFormat(document.documentElement.lang || undefined, tijd ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' }).format(new Date(t * 1000));
+const gastMelding = (tekst, soort) => { $('fe-gast-melding').innerHTML = tekst ? '<div class="fe-melding ' + (soort || 'info') + '">' + esc(tekst) + '</div>' : ''; };
+function gastTeken(links) {
+  $('fe-gast-lijst').innerHTML = links.length ? links.map(l => {
+    const st = { actief: UI.gast_active, verlopen: UI.gast_expired, ingetrokken: UI.gast_revoked }[l.status] || l.status;
+    const meta = [fmt(UI.gast_by, { naam: l.door || '—' }), fmt(UI.gast_created, { datum: gastFormaat(l.aangemaakt) }), l.verlooptOp ? fmt(UI.gast_expires, { datum: gastFormaat(l.verlooptOp) }) : UI.gast_never,
+      l.laatst ? fmt(UI.gast_last, { datum: gastFormaat(l.laatst, true) }) : UI.gast_unused, fmt(UI.gast_opened, { n: l.aantal })].join(' · ');
+    const actief = l.status === 'actief';
+    return '<div class="fe-gastrij" data-id="' + esc(l.id) + '"><div class="fe-gastinfo"><b>' + esc(l.label) + '</b><span class="fe-badge ' + esc(l.status) + '">' + esc(st) + '</span><div class="fe-hint">' + esc(meta) + '</div></div><button class="secondary" data-act="' + (actief ? 'intrek' : 'weg') + '">' + esc(actief ? UI.gast_revoke : UI.gast_delete) + '</button></div>';
+  }).join('') : '<div class="fe-hint">' + esc(UI.gast_none) + '</div>';
+}
+async function gastLaad() {
+  const r = await api('gastlink_lijst');
+  if (!r.ok) { gastMelding(r.data.error || UI.gast_err, 'fout'); return; }
+  gastTeken(r.data.links);
+}
+function gastOpen() {
+  if (!$('fe-gast-dagen').options.length) $('fe-gast-dagen').innerHTML = [[30, UI.gast_d30], [7, UI.gast_d7], [90, UI.gast_d90], [365, UI.gast_d365], [0, UI.gast_d0]].map(o => '<option value="' + o[0] + '">' + esc(o[1]) + '</option>').join('');
+  $('fe-gast-kopie').textContent = UI.gast_copy; $('fe-gast-nieuw').style.display = 'none'; $('fe-gast-url').value = ''; gastMelding('');
+  $('fe-gast-modal').style.display = 'flex'; gastLaad(); $('fe-gast-label').focus();
+}
+const gastSluit = () => { $('fe-gast-modal').style.display = 'none'; $('fe-gast-url').value = ''; $('fe-gast-nieuw').style.display = 'none'; };
+async function gastMaak() {
+  const label = $('fe-gast-label').value.trim();
+  if (!label) { gastMelding(UI.gast_label_req, 'fout'); return; }
+  const r = await api('gastlink_aanmaken', jsonPost({ label, dagen: +$('fe-gast-dagen').value }));
+  if (!r.ok) { gastMelding(r.data.error || UI.gast_err, 'fout'); return; }
+  gastMelding('');
+  $('fe-gast-url').value = location.origin + location.pathname + '?gast=' + r.data.token;
+  $('fe-gast-nieuw-tekst').textContent = UI.gast_made; $('fe-gast-nieuw').style.display = ''; $('fe-gast-label').value = ''; $('fe-gast-kopie').textContent = UI.gast_copy;
+  $('fe-gast-url').focus(); $('fe-gast-url').select(); gastLaad();
+}
+async function gastKopieer() {
+  const u = $('fe-gast-url'); u.focus(); u.select();
+  try { await navigator.clipboard.writeText(u.value); } catch (e) { try { document.execCommand('copy'); } catch (e2) { return; } }
+  $('fe-gast-kopie').textContent = UI.gast_copied;
+}
+async function gastActie(id, act) {
+  if (!confirm(act === 'intrek' ? UI.gast_confirm_revoke : UI.gast_confirm_delete)) return;
+  const r = await api(act === 'intrek' ? 'gastlink_intrekken' : 'gastlink_verwijderen', jsonPost({ id }));
+  if (!r.ok) { gastMelding(r.data.error || UI.gast_err, 'fout'); return; }
+  gastMelding(''); gastLaad();
 }
 
 // ---------------------------------------------------------------- Align, order, duplicate, delete and new flyer
@@ -703,6 +1199,7 @@ async function exporteer(soort) {
   melding(UI.exporting, 'info');
   await new Promise(r => setTimeout(r, 30));
   try {
+    await fontsKlaar();
     const r = exportCanvas(), naam = bestandsnaam(soort);
     let blob;
     if (soort === 'png') {
@@ -726,28 +1223,36 @@ async function exporteer(soort) {
 // ---------------------------------------------------------------- Wiring up buttons and keys
 function koppel() {
   $('fe-formaat').innerHTML = FORMATEN.map(f => `<option value="${f.id}">${esc(f.naam)}</option>`).join('');
-  $('fe-font').innerHTML = FONTS.map(f => `<option value="${esc(f[0])}">${esc(f[1])}</option>`).join('');
+  bouwFontSelect();
   document.querySelectorAll('.fe-sw').forEach(b => { b.innerHTML = KLEUREN.map(k => `<button type="button" style="background:${k}" data-kleur="${k}" title="${k}"></button>`).join(''); });
   $('fe-zin-taal').innerHTML = Object.keys(ZINNEN).map(c => `<option value="${esc(c)}">${esc(ZINNEN[c].naam)}</option>`).join('');
   if (ZINNEN[STD_ZIN_TAAL]) $('fe-zin-taal').value = STD_ZIN_TAAL;
   tekenZin();
 
-  document.querySelectorAll('.fe-tabs button').forEach(b => b.addEventListener('click', () => {
-    document.querySelectorAll('.fe-tabs button').forEach(x => x.classList.toggle('actief', x === b));
-    ['toevoegen', 'logos', 'zin'].forEach(t => { $('fe-tab-' + t).style.display = t === b.dataset.tab ? '' : 'none'; });
-    if (b.dataset.tab === 'logos') laadLogos();
-  }));
+  document.querySelectorAll('.fe-tabs button').forEach(b => b.addEventListener('click', () => toonTab(b.dataset.tab)));
   $('fe-add-titel').onclick = () => nieuweTekst(true); $('fe-add-tekst').onclick = () => nieuweTekst(false);
   $('fe-add-rect').onclick = () => nieuweVorm('rect'); $('fe-add-ellipse').onclick = () => nieuweVorm('ellipse'); $('fe-add-lijn').onclick = () => nieuweVorm('lijn');
   $('fe-bestand').onchange = e => { voegBestandenToe(e.target.files); e.target.value = ''; };
   ['fe-logo-taal', 'fe-logo-lijn', 'fe-logo-achter'].forEach(id => $(id).addEventListener('change', tekenLogos));
   $('fe-logogrid').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) voegLogoToe(logoZicht[+b.dataset.i].naam); });
   $('fe-logogrid').addEventListener('dragstart', e => { const b = e.target.closest('button[data-i]'); if (!b) return; const nm = logoZicht[+b.dataset.i].naam; e.dataTransfer.setData('application/x-fe-logo', nm); e.dataTransfer.setData('text/plain', nm); e.dataTransfer.effectAllowed = 'copy'; });
+  if ($('fe-gast-open')) {
+    $('fe-gast-open').onclick = gastOpen; $('fe-gast-sluit').onclick = gastSluit; $('fe-gast-maak').onclick = gastMaak; $('fe-gast-kopie').onclick = gastKopieer;
+    $('fe-gast-modal').addEventListener('click', e => { if (e.target === $('fe-gast-modal')) gastSluit(); });
+    $('fe-gast-label').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); gastMaak(); } });
+    $('fe-gast-lijst').addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if (b) gastActie(b.closest('.fe-gastrij').dataset.id, b.dataset.act); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('fe-gast-modal').style.display !== 'none') gastSluit(); });
+  }
+  $('fe-ph-go').onclick = () => zoekFotos(false); $('fe-ph-meer').onclick = () => zoekFotos(true);
+  $('fe-ph-q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); zoekFotos(false); } });
+  $('fe-ph-key-opslaan').onclick = () => pixabaySleutel(false); $('fe-ph-key-wis').onclick = () => pixabaySleutel(true);
+  $('fe-ph-grid').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) voegPixabayToe(+b.dataset.id); });
+  $('fe-ph-grid').addEventListener('dragstart', e => { const b = e.target.closest('button[data-id]'); if (!b) return; e.dataTransfer.setData('application/x-fe-pixabay', b.dataset.id); e.dataTransfer.setData('text/plain', b.title); e.dataTransfer.effectAllowed = 'copy'; });
   $('fe-zin-taal').onchange = tekenZin;
   $('fe-zin-toevoegen').onclick = () => voegZinToe($('fe-zin-taal').value);
   $('fe-zinkaart').addEventListener('dragstart', e => { const c = $('fe-zin-taal').value; e.dataTransfer.setData('application/x-fe-zin', c); e.dataTransfer.setData('text/plain', ZINNEN[c].zin); e.dataTransfer.effectAllowed = 'copy'; });
 
-  const bord = $('fe-bord'), isFe = e => { const t = Array.from(e.dataTransfer.types || []); return t.includes('application/x-fe-logo') || t.includes('application/x-fe-zin') || t.includes('Files'); };
+  const bord = $('fe-bord'), isFe = e => { const t = Array.from(e.dataTransfer.types || []); return t.includes('application/x-fe-logo') || t.includes('application/x-fe-zin') || t.includes('application/x-fe-pixabay') || t.includes('Files'); };
   const pos = e => { const r = stage.container().getBoundingClientRect(); return { x: (e.clientX - r.left) / zoom - M, y: (e.clientY - r.top) / zoom - M }; };
   bord.addEventListener('dragover', e => { if (isFe(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; bord.classList.add('fe-dropmarkering'); } });
   bord.addEventListener('dragleave', e => { if (e.target === bord) bord.classList.remove('fe-dropmarkering'); });
@@ -755,8 +1260,12 @@ function koppel() {
     bord.classList.remove('fe-dropmarkering');
     if (!isFe(e)) return;
     e.preventDefault();
-    const p = pos(e), logo = e.dataTransfer.getData('application/x-fe-logo'), zin = e.dataTransfer.getData('application/x-fe-zin');
-    if (logo) voegLogoToe(logo, p); else if (zin) voegZinToe(zin, p); else if (e.dataTransfer.files && e.dataTransfer.files.length) voegBestandenToe(e.dataTransfer.files, p);
+    const p = pos(e), logo = e.dataTransfer.getData('application/x-fe-logo'), zin = e.dataTransfer.getData('application/x-fe-zin'), px = e.dataTransfer.getData('application/x-fe-pixabay');
+    if (logo) voegLogoToe(logo, p); else if (zin) voegZinToe(zin, p); else if (px) voegPixabayToe(+px, p);
+    else if (e.dataTransfer.files && e.dataTransfer.files.length) {
+      const fl = Array.from(e.dataTransfer.files), fo = fl.filter(isFontBestand), im = fl.filter(f => !isFontBestand(f));
+      if (fo.length) voegFontsToe(fo); if (im.length) voegBestandenToe(im, p);
+    }
   });
   document.addEventListener('paste', e => {
     if (/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName)) return;
@@ -782,9 +1291,63 @@ function koppel() {
   // Properties panel
   const aan = (id, fn, ev) => $(id).addEventListener(ev || 'input', e => { if (gekozen) { fn(gekozen, e.target); content.batchDraw(); tr.forceUpdate(); planSnapshot(); } });
   aan('fe-tekst', (n, t) => n.text(t.value));
-  aan('fe-font', (n, t) => { n.fontFamily(t.value); const f = t.value.split(',')[0].replace(/"/g, ''); if (document.fonts) document.fonts.load('16px "' + f + '"').then(() => content.batchDraw()).catch(() => {}); }, 'change');
+  aan('fe-font', (n, t) => {
+    if (t.value === '__upload__') { fontNaarSelectie = true; zetFontKeuze(n.fontFamily()); toonTab('fonts'); return; }
+    n.fontFamily(t.value); fontKlaar(n);
+  }, 'change');
+  $('fe-font-bestand').onchange = e => { voegFontsToe(e.target.files); e.target.value = ''; };
+  $('fe-font-lijst').addEventListener('click', e => { const b = e.target.closest('button[data-del]'); if (b && confirm(UI.font_confirm_delete)) verwijderFont(b.dataset.del); });
   aan('fe-grootte', (n, t) => { const v = parseFloat(t.value); if (v > 0) n.fontSize(clamp(v / PT(), 4, 600)); });
-  aan('fe-kleur', (n, t) => n.fill(t.value));
+  const randStd = n => Math.max(2, Math.round(n.fontSize() * 0.04));
+  aan('fe-kleur', (n, t) => { n.fill(t.value); $('fe-geenkleur').checked = false; });
+  aan('fe-geenkleur', (n, t) => {
+    if (t.checked) { const kl = n.fill() || $('fe-kleur').value; n.fill(undefined); if (!n.stroke() || !n.strokeWidth()) { n.stroke(kl); n.strokeWidth(randStd(n)); } }
+    else n.fill($('fe-kleur').value);
+    $('fe-trand').value = kleurOk(n.stroke()); $('fe-trandd').value = Math.round(n.strokeWidth() || 0);
+  }, 'change');
+  aan('fe-trand', (n, t) => { n.stroke(t.value); if (!n.strokeWidth()) { n.strokeWidth(randStd(n)); $('fe-trandd').value = Math.round(n.strokeWidth()); } });
+  aan('fe-trandd', (n, t) => { const v = clamp(parseFloat(t.value) || 0, 0, 80); n.strokeWidth(v); if (v > 0 && !n.stroke()) n.stroke($('fe-trand').value); if (v === 0 && !n.fill()) { n.fill($('fe-kleur').value); $('fe-geenkleur').checked = false; } });
+  aan('fe-schaduw', (n, t) => {
+    if (t.checked) { const fs = n.fontSize(); n.setAttrs(schaduwAttrs({ c: '#000000', b: Math.max(2, Math.round(fs * 0.06)), x: Math.max(2, Math.round(fs * 0.05)), y: Math.max(2, Math.round(fs * 0.05)), o: 0.5 })); }
+    else n.shadowEnabled(false);
+    $('fe-sch-opties').style.display = t.checked ? '' : 'none';
+    const sh = schaduwUit(n); if (sh) { $('fe-sch-kleur').value = kleurOk(sh.c); $('fe-sch-blur').value = Math.round(sh.b); $('fe-sch-x').value = Math.round(sh.x); $('fe-sch-y').value = Math.round(sh.y); $('fe-sch-dek').value = Math.round(sh.o * 100); }
+  }, 'change');
+  aan('fe-sch-kleur', (n, t) => n.shadowColor(t.value));
+  aan('fe-sch-blur', (n, t) => n.shadowBlur(clamp(parseFloat(t.value) || 0, 0, 200)));
+  aan('fe-sch-x', (n, t) => n.shadowOffsetX(clamp(parseFloat(t.value) || 0, -200, 200)));
+  aan('fe-sch-y', (n, t) => n.shadowOffsetY(clamp(parseFloat(t.value) || 0, -200, 200)));
+  aan('fe-sch-dek', (n, t) => n.shadowOpacity(clamp(parseFloat(t.value) / 100, 0.05, 1)));
+  aan('fe-img-lock', (n, t) => { n.setAttr('vv', t.checked); zetAnkers(n); }, 'change');
+  aan('fe-img-breedte', (n, t) => {
+    const v = parseFloat(t.value); if (!(v > 0) || n.getAttr('fk') !== 'img') return;
+    const px = clamp(afm.print ? v * PX_MM : v, 4, afm.w * 4), r = n.height() / n.width();
+    n.width(px); if (vastVerhouding(n)) n.height(px * r);
+  });
+  $('fe-img-herstel').onclick = () => {
+    const n = gekozen; if (!n || n.getAttr('fk') !== 'img') return; const b = beelden.get(n.getAttr('bid')); if (!b || !b.img.naturalWidth) return;
+    n.height(n.width() * b.img.naturalHeight / b.img.naturalWidth); content.batchDraw(); tr.forceUpdate(); vulPaneel(); snapshot();
+  };
+  const lijst = $('fe-lagenlijst'); let sleepId = null;
+  const laagVan = id => content.children.find(c => c.id() === id);
+  lijst.addEventListener('click', e => {
+    const r = e.target.closest('.fe-laag'); if (!r) return; const n = laagVan(r.dataset.id); if (!n) return;
+    const b = e.target.closest('button[data-lv]'); if (b) { laagVerplaats(n, b.dataset.lv === 'up' ? 1 : -1); return; }
+    kies(n); tekenLagen();
+  });
+  lijst.addEventListener('dragstart', e => { const r = e.target.closest('.fe-laag'); if (!r) return; sleepId = r.dataset.id; e.dataTransfer.setData('application/x-fe-laag', sleepId); e.dataTransfer.effectAllowed = 'move'; });
+  lijst.addEventListener('dragover', e => {
+    if (!sleepId) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+    lijst.querySelectorAll('.fe-laag').forEach(x => x.classList.remove('sleep-boven', 'sleep-onder'));
+    const r = e.target.closest('.fe-laag'); if (r && r.dataset.id !== sleepId) { const bb = r.getBoundingClientRect(); r.classList.add(e.clientY < bb.top + bb.height / 2 ? 'sleep-boven' : 'sleep-onder'); }
+  });
+  lijst.addEventListener('drop', e => {
+    if (!sleepId) return; e.preventDefault();
+    const r = e.target.closest('.fe-laag'), n = laagVan(sleepId); sleepId = null;
+    if (r && n) { const bb = r.getBoundingClientRect(); laagNaast(n, laagVan(r.dataset.id), e.clientY < bb.top + bb.height / 2); }
+    tekenLagen();
+  });
+  lijst.addEventListener('dragend', () => { sleepId = null; lijst.querySelectorAll('.fe-laag').forEach(x => x.classList.remove('sleep-boven', 'sleep-onder')); });
   aan('fe-lh', (n, t) => { const v = parseFloat(t.value); if (v > 0) n.lineHeight(clamp(v, 0.8, 3)); });
   aan('fe-vul', (n, t) => { n.fill(t.value); $('fe-geenvul').checked = false; });
   aan('fe-geenvul', (n, t) => n.fill(t.checked ? undefined : $('fe-vul').value), 'change');
@@ -823,6 +1386,7 @@ function koppel() {
 async function start() {
   initStage(); koppel();
   try { await Promise.race([Promise.all([document.fonts.load('400 16px "Open Sans"'), document.fonts.load('700 16px "Open Sans"')]), new Promise(r => setTimeout(r, 2500))]); } catch (e) { /* fonts cannot load (no internet): the browser then uses a fallback font */ }
+  await laadMijnFonts();
   let doc = null;
   try { doc = JSON.parse(localStorage.getItem(AUTOKEY) || 'null'); } catch (e) { doc = null; }
   zetPagina(pagina, true);

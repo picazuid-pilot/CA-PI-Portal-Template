@@ -207,6 +207,14 @@ const ROLES = [
 // define('MAILCHIMP_API_KEY', '...-us21');
 // define('BREVO_API_KEY', '...');
 
+// ---- Flyer-editor: Pixabay-foto's (optioneel) -------------------------------
+// Het tabblad "Foto's" van de flyer-editor zoekt bij Pixabay (gratis afbeeldingen). Daarvoor
+// is een gratis Pixabay API-sleutel nodig (pixabay.com -> API-documentatie). IT vult
+// hem in in dat tabblad; hij wordt alleen op de server bewaard (data/pixabay_sleutel.php)
+// en daarna niet meer getoond. Je kunt hem ook hier vastleggen (dan is hij niet meer
+// in het scherm te wijzigen):
+// define('PIXABAY_API_KEY', '...');
+
 // ---- Social planner (Campagnes → Social posts → Social plannen) ------------------
 // Welke tool de posts plaatst: 'handmatig' (standaard; geen koppeling, je
 // plaatst zelf en de planner houdt het plan en de agenda bij), 'brightbean'
