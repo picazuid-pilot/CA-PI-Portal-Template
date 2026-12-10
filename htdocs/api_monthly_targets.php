@@ -71,6 +71,15 @@ switch ($action) {
         break;
     }
 
+    // All members for the forwarding dialog, with per person whether they already received the target or are new for its roles.
+    case 'personen': {
+        if (!maandtarget_mag_beheren()) respond(['error' => 'Only the chair can post, edit or delete monthly targets.'], 403);
+        $t = maandtarget_zoek((string)($_GET['id'] ?? ''));
+        if (!$t) respond(['error' => 'This target no longer exists.'], 404);
+        respond(['personen' => maandtarget_personen_lijst($t), 'mailAan' => defined('SMTP_HOST') && SMTP_HOST !== '']);
+        break;
+    }
+
     // Write actions for the chair only; sending e-mail is limited to 12 times per hour.
     case 'aanmaken': {
         if (!maandtarget_mag_beheren()) respond(['error' => 'Only the chair can post, edit or delete monthly targets.'], 403);
@@ -118,6 +127,24 @@ switch ($action) {
         $soort = (string)($in['soort'] ?? '');
         if (!in_array($soort, MAANDTARGET_SOORTEN, true)) $soort = empty($t['mail']) ? 'nieuw' : 'herinnering';
         $verzending = maandtarget_verstuur($t['id'], $soort);
+        maandtarget_telt_mail($verzending);
+        respond(['ok' => true, 'target' => maandtarget_publiek(maandtarget_zoek($t['id'])), 'verzending' => $verzending]);
+        break;
+    }
+
+    // Forward to chosen people: portal message and e-mail with the attachments. POST only, with the same mail limit as sending.
+    case 'versturen_personen': {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { header('Allow: POST'); respond(['error' => 'This action requires a POST request.'], 405); }
+        if (!maandtarget_mag_beheren()) respond(['error' => 'Only the chair can post, edit or delete monthly targets.'], 403);
+        $in = maandtarget_invoer();
+        $t = maandtarget_zoek((string)($in['id'] ?? ''));
+        if (!$t) respond(['error' => 'This target no longer exists.'], 404);
+        $ids = array_values(array_unique(array_filter(is_array($in['personen'] ?? null) ? $in['personen'] : [], static function ($x) { return is_string($x) && $x !== ''; })));
+        if (!$ids) respond(['error' => 'Choose at least one person.'], 400);
+        if (count($ids) > MAANDTARGET_PERSONEN_MAX) respond(['error' => sprintf('You can forward a target to at most %d people at once.', MAANDTARGET_PERSONEN_MAX)], 400);
+        if (!maandtarget_mag_mailen()) respond(['error' => 'A lot of e-mails were sent recently. Try again in an hour.'], 429);
+        $verzending = maandtarget_verstuur_naar($t['id'], $ids);
+        if (!$verzending) respond(['error' => 'Choose at least one person.'], 400);
         maandtarget_telt_mail($verzending);
         respond(['ok' => true, 'target' => maandtarget_publiek(maandtarget_zoek($t['id'])), 'verzending' => $verzending]);
         break;

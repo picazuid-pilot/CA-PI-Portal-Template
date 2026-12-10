@@ -6,11 +6,25 @@
     #mt-blok .mt-leeg { color: var(--grey); font-size: 13px; margin: 8px 0; }
     #mt-blok details.mt-eerder { margin-top: 14px; }
     #mt-blok details.mt-eerder > summary { cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--primary); }
-    .mt-kaart { border: 1px solid var(--border); border-left: 4px solid var(--primary-light-50); border-radius: 8px; padding: 12px 14px; margin: 8px 0; background: var(--white); }
+    .mt-kaart { border: 1px solid var(--border); border-left: 4px solid var(--primary-light-50); border-radius: 8px; margin: 8px 0; background: var(--white); }
     .mt-kaart.mt-jou { border-left-color: var(--primary); }
-    .mt-titelrij { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .mt-titel { font-size: 15px; font-weight: 700; }
-    .mt-meta { font-size: 12px; color: var(--grey); margin-top: 2px; }
+    .mt-kop { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; cursor: pointer; list-style: none; border-radius: 7px; }
+    .mt-kop::-webkit-details-marker { display: none; }
+    .mt-kop::marker { content: ''; }
+    .mt-kop:hover { background: var(--primary-light-95); }
+    .mt-kop:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+    .mt-pijl { flex: none; width: 0; height: 0; margin-top: 6px; border-left: 6px solid var(--grey); border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; transform-origin: 35% 50%; }
+    .mt-kaart[open] > .mt-kop .mt-pijl { transform: rotate(90deg); }
+    .mt-kopinhoud { display: block; flex: 1; min-width: 0; }
+    .mt-titelrij { display: flex; gap: 4px 8px; align-items: center; flex-wrap: wrap; }
+    .mt-titel { font-size: 14.5px; font-weight: 700; overflow-wrap: anywhere; }
+    .mt-bijltel { font-size: 12px; color: var(--grey); white-space: nowrap; }
+    .mt-meta { display: block; font-size: 12px; color: var(--grey); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mt-kaart[open] > .mt-kop .mt-meta { white-space: normal; overflow: visible; }
+    .mt-inhoud { padding: 0 14px 12px 28px; }
+    .mt-groeprij { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .mt-alles { padding: 3px 10px; font-size: 12px; white-space: nowrap; flex: none; }
+    .mt-na-uitleg { color: var(--grey); font-size: 12.5px; margin: 6px 0 10px; }
     .mt-tekst { white-space: pre-wrap; font-size: 13.5px; margin: 8px 0; overflow-wrap: anywhere; line-height: 1.45; }
     .mt-tekst.mt-opdracht { background: var(--primary-light-95); border-radius: 6px; padding: 9px 11px; }
     .mt-tekst a { color: var(--primary); }
@@ -27,7 +41,8 @@
     .mt-melding.mt-err, .mt-fout { color: var(--status-rood); font-size: 12.5px; }
     .mt-hint { font-size: 11.5px; color: var(--grey); margin-top: 3px; }
     .mt-rollen { border: 1px solid var(--border); border-radius: 7px; padding: 4px 10px; max-height: 190px; overflow-y: auto; }
-    .mt-rol { display: flex; gap: 8px; align-items: center; margin: 5px 0; color: var(--ink); font-size: 13.5px; }
+    .mt-rol { display: flex; gap: 4px 8px; align-items: center; flex-wrap: wrap; margin: 5px 0; color: var(--ink); font-size: 13.5px; }
+    .mt-personen { max-height: 300px; }
     .mt-rol input, .mt-modal-vink input { width: auto; }
     .mt-modal-vink { display: flex; gap: 8px; align-items: center; margin: 14px 0 4px; color: var(--ink); font-size: 13.5px; }
     .mt-bij { display: flex; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; flex-wrap: wrap; }
@@ -50,7 +65,7 @@
   <div style="border-top:1px solid var(--border); margin:24px 0 18px;"></div>
   <script>
   (function () {
-    const UI = {"titel": "🎯 Maandelijkse targets", "logboek": "📜 Logboek", "nieuw": "＋ Maandelijkse target", "uitleg": "Hier staat de opdracht van de maand. De voorzitter plaatst en wijzigt de targets; iedereen kan ze en het logboek bekijken. Een target staat ook in de Gezamenlijke agenda en gaat per e-mail naar de gekozen rollen.", "laden": "Laden…", "laadfout": "De maandelijkse targets konden niet worden geladen.", "grp_nu": "Deze maand", "grp_komend": "Komende maanden", "grp_eerder": "Eerdere maanden", "geen_nu": "Voor %s is er nog geen maandelijkse target.", "geen_ooit": "Er is nog geen maandelijkse target geplaatst.", "voor_jou": "Voor jou", "voor": "Voor:", "geplaatst": "Geplaatst door %s op %s", "gewijzigd": "Laatst gewijzigd door %s op %s", "mail_nooit": "Nog niet verstuurd.", "mail_verstuurd": "Verstuurd op %s: bericht in het portaal aan %d personen en e-mail aan %d personen.", "mail_deels": "Verstuurd op %s: bericht in het portaal aan %d personen, e-mail aan %d van de %d.", "mail_mislukt": "Verstuurd op %s: bericht in het portaal aan %d personen, maar de e-mail is mislukt.", "mail_uit": "Verstuurd op %s: bericht in het portaal aan %d personen. E-mail staat uit (SMTP is niet ingesteld in district.php).", "mail_niemand": "Verstuurd op %s, maar niemand heeft de gekozen rol(len) (nog).", "mailfout_connect": "Geen verbinding met de mailserver: controleer SMTP_HOST en SMTP_PORT in district.php.", "mailfout_tls": "De beveiligde verbinding (STARTTLS) met de mailserver mislukte.", "mailfout_auth": "Inloggen bij de mailserver mislukte: controleer SMTP_USER en SMTP_PASS in district.php.", "mailfout_afgewezen": "De mailserver weigerde het bericht of (een deel van) de ontvangers.", "mailfout_bijlage": "De bijlagen konden niet worden gelezen.", "bewerk": "✎ Bewerken", "verstuur": "✉ Versturen", "opnieuw": "✉ Opnieuw versturen", "verwijder": "🗑 Verwijderen", "bevestig_verstuur": "Deze target nu versturen naar: %s? Ze krijgen een bericht in het portaal en een e-mail met de bijlagen.", "bevestig_verwijder": "Deze maandelijkse target met zijn bijlagen verwijderen? Het logboek bewaart wel dat hij heeft bestaan.", "bezig_versturen": "Bezig met versturen…", "opgeslagen": "Opgeslagen.", "form_nieuw": "Maandelijkse target plaatsen", "form_bewerk": "Maandelijkse target bewerken", "f_maand": "Maand", "f_jaar": "Jaar", "f_titel": "Titel", "f_titel_hint": "Leeg laten voor \"%s\".", "titel_standaard": "Target {m} {j}", "f_rollen": "Naar welke rollen gaat deze target?", "f_ontvangers": "Gaat naar %d personen (%d met een e-mailadres).", "f_ontvangers_nul": "Nog niemand heeft de gekozen rol(len).", "f_ontvangers_kies": "Kies minstens één rol.", "f_mail_uit": "Let op: e-mail staat uit (geen SMTP in district.php); ze krijgen alleen een bericht in het portaal.", "f_voor": "Extra optioneel bericht", "f_voor_hint": "Komt boven de opdracht, bijvoorbeeld een persoonlijk woord.", "f_opdracht": "Opdracht omschrijving", "f_opdracht_hint": "Zet gerust meerdere opdrachten onder elkaar. Links en e-mailadressen worden klikbaar.", "f_na": "Extra optioneel bericht", "f_na_hint": "Komt onder de opdracht, bijvoorbeeld een deadline of een bedankje.", "f_bijlagen": "Bijlagen", "f_bijlagen_knop": "＋ Document of foto's kiezen", "f_bijlagen_hint": "Documenten (PDF, Word, ODT, Excel, PowerPoint, tekst) en foto's (JPG, PNG, WebP, GIF). Ze gaan als bijlage mee in de e-mail; samen maximaal %s MB en %d bestanden.", "f_bijlage_nieuw": "nieuw", "f_bijlage_terug": "Toch houden", "f_verstuur_nieuw": "Meteen versturen naar de gekozen rollen (bericht in het portaal en e-mail met de bijlagen)", "f_verstuur_bewerk": "Na het opslaan opnieuw versturen naar de gekozen rollen", "opslaan": "Opslaan", "annuleer": "Annuleren", "bezig": "Bezig…", "sluit": "Sluiten", "fout_algemeen": "Opslaan mislukt.", "fout_geen_rol": "Kies minstens één rol.", "fout_geen_opdracht": "Vul de opdracht omschrijving in.", "fout_aantal": "Maximaal %d bijlagen per target.", "fout_groot": "\"%s\" is te groot (maximaal %s MB per bestand).", "fout_verzoek": "De nieuwe bijlagen zijn samen te groot voor deze server (maximaal %s MB per keer opslaan). Voeg ze in meerdere keren toe.", "fout_totaal": "De bijlagen zijn samen groter dan %s MB. Kies kleinere bestanden.", "fout_type": "\"%s\" kan niet worden bijgevoegd: kies een document of een foto.", "log_titel": "Logboek maandelijkse targets", "log_leeg": "Er is nog niets gelogd.", "log_laadfout": "Het logboek kon niet worden geladen.", "log_wanneer": "Wanneer", "log_wie": "Wie", "log_wat": "Wat", "act_aangemaakt": "plaatste de target", "act_gewijzigd": "wijzigde de target", "act_verwijderd": "verwijderde de target", "act_verstuurd_nieuw": "verstuurde de nieuwe target", "act_verstuurd_bijgewerkt": "verstuurde de bijgewerkte target", "act_verstuurd_herinnering": "verstuurde een herinnering voor de target", "det_voor": "Voor: %s", "det_gewijzigd": "Gewijzigd: %s", "det_bijl_plus": "Bijlage toegevoegd: %s", "det_bijl_min": "Bijlage verwijderd: %s", "det_portaal": "bericht in het portaal aan %d personen", "det_mail_verstuurd": "e-mail aan %d personen", "det_mail_deels": "e-mail aan %d van de %d", "det_mail_mislukt": "e-mail mislukt", "det_mail_uit": "e-mail staat uit", "det_mail_niemand": "niemand met deze rol(len)", "veld_maand": "maand", "veld_titel": "titel", "veld_rollen": "rollen", "veld_berichtVoor": "bericht boven de opdracht", "veld_opdracht": "opdracht", "veld_berichtNa": "bericht onder de opdracht", "veld_bijlagen": "bijlagen"};
+    const UI = {"titel": "🎯 Maandelijkse targets", "logboek": "📜 Logboek", "nieuw": "＋ Maandelijkse target", "uitleg": "Hier staat de opdracht van de maand. De voorzitter plaatst en wijzigt de targets; iedereen kan ze en het logboek bekijken. Een target staat ook in de Gezamenlijke agenda en gaat per e-mail naar de gekozen rollen.", "laden": "Laden…", "laadfout": "De maandelijkse targets konden niet worden geladen.", "grp_nu": "Deze maand", "grp_komend": "Komende maanden", "grp_eerder": "Eerdere maanden", "geen_nu": "Voor %s is er nog geen maandelijkse target.", "geen_ooit": "Er is nog geen maandelijkse target geplaatst.", "voor_jou": "Voor jou", "voor": "Voor:", "geplaatst": "Geplaatst door %s op %s", "gewijzigd": "Laatst gewijzigd door %s op %s", "mail_nooit": "Nog niet verstuurd.", "mail_verstuurd": "Verstuurd op %s: bericht in het portaal aan %d personen en e-mail aan %d personen.", "mail_deels": "Verstuurd op %s: bericht in het portaal aan %d personen, e-mail aan %d van de %d.", "mail_mislukt": "Verstuurd op %s: bericht in het portaal aan %d personen, maar de e-mail is mislukt.", "mail_uit": "Verstuurd op %s: bericht in het portaal aan %d personen. E-mail staat uit (SMTP is niet ingesteld in district.php).", "mail_niemand": "Verstuurd op %s, maar niemand heeft de gekozen rol(len) (nog).", "mailfout_connect": "Geen verbinding met de mailserver: controleer SMTP_HOST en SMTP_PORT in district.php.", "mailfout_tls": "De beveiligde verbinding (STARTTLS) met de mailserver mislukte.", "mailfout_auth": "Inloggen bij de mailserver mislukte: controleer SMTP_USER en SMTP_PASS in district.php.", "mailfout_afgewezen": "De mailserver weigerde het bericht of (een deel van) de ontvangers.", "mailfout_bijlage": "De bijlagen konden niet worden gelezen.", "bewerk": "✎ Bewerken", "verstuur": "✉ Versturen", "opnieuw": "✉ Opnieuw versturen", "verwijder": "🗑 Verwijderen", "bevestig_verstuur": "Deze target nu versturen naar: %s? Ze krijgen een bericht in het portaal en een e-mail met de bijlagen.", "bevestig_verwijder": "Deze maandelijkse target met zijn bijlagen verwijderen? Het logboek bewaart wel dat hij heeft bestaan.", "bezig_versturen": "Bezig met versturen…", "opgeslagen": "Opgeslagen.", "form_nieuw": "Maandelijkse target plaatsen", "form_bewerk": "Maandelijkse target bewerken", "f_maand": "Maand", "f_jaar": "Jaar", "f_titel": "Titel", "f_titel_hint": "Leeg laten voor \"%s\".", "titel_standaard": "Target {m} {j}", "f_rollen": "Naar welke rollen gaat deze target?", "f_ontvangers": "Gaat naar %d personen (%d met een e-mailadres).", "f_ontvangers_nul": "Nog niemand heeft de gekozen rol(len).", "f_ontvangers_kies": "Kies minstens één rol.", "f_mail_uit": "Let op: e-mail staat uit (geen SMTP in district.php); ze krijgen alleen een bericht in het portaal.", "f_voor": "Extra optioneel bericht", "f_voor_hint": "Komt boven de opdracht, bijvoorbeeld een persoonlijk woord.", "f_opdracht": "Opdracht omschrijving", "f_opdracht_hint": "Zet gerust meerdere opdrachten onder elkaar. Links en e-mailadressen worden klikbaar.", "f_na": "Extra optioneel bericht", "f_na_hint": "Komt onder de opdracht, bijvoorbeeld een deadline of een bedankje.", "f_bijlagen": "Bijlagen", "f_bijlagen_knop": "＋ Document of foto's kiezen", "f_bijlagen_hint": "Documenten (PDF, Word, ODT, Excel, PowerPoint, tekst) en foto's (JPG, PNG, WebP, GIF). Ze gaan als bijlage mee in de e-mail; samen maximaal %s MB en %d bestanden.", "f_bijlage_nieuw": "nieuw", "f_bijlage_terug": "Toch houden", "f_verstuur_nieuw": "Meteen versturen naar de gekozen rollen (bericht in het portaal en e-mail met de bijlagen)", "f_verstuur_bewerk": "Na het opslaan opnieuw versturen naar de gekozen rollen", "opslaan": "Opslaan", "annuleer": "Annuleren", "bezig": "Bezig…", "sluit": "Sluiten", "fout_algemeen": "Opslaan mislukt.", "fout_versturen": "Versturen mislukt.", "fout_geen_rol": "Kies minstens één rol.", "fout_geen_opdracht": "Vul de opdracht omschrijving in.", "fout_aantal": "Maximaal %d bijlagen per target.", "fout_groot": "\"%s\" is te groot (maximaal %s MB per bestand).", "fout_verzoek": "De nieuwe bijlagen zijn samen te groot voor deze server (maximaal %s MB per keer opslaan). Voeg ze in meerdere keren toe.", "fout_totaal": "De bijlagen zijn samen groter dan %s MB. Kies kleinere bestanden.", "fout_type": "\"%s\" kan niet worden bijgevoegd: kies een document of een foto.", "log_titel": "Logboek maandelijkse targets", "log_leeg": "Er is nog niets gelogd.", "log_laadfout": "Het logboek kon niet worden geladen.", "log_wanneer": "Wanneer", "log_wie": "Wie", "log_wat": "Wat", "act_aangemaakt": "plaatste de target", "act_gewijzigd": "wijzigde de target", "act_verwijderd": "verwijderde de target", "act_verstuurd_nieuw": "verstuurde de nieuwe target", "act_verstuurd_bijgewerkt": "verstuurde de bijgewerkte target", "act_verstuurd_herinnering": "verstuurde een herinnering voor de target", "det_voor": "Voor: %s", "det_gewijzigd": "Gewijzigd: %s", "det_bijl_plus": "Bijlage toegevoegd: %s", "det_bijl_min": "Bijlage verwijderd: %s", "det_portaal": "bericht in het portaal aan %d personen", "det_mail_verstuurd": "e-mail aan %d personen", "det_mail_deels": "e-mail aan %d van de %d", "det_mail_mislukt": "e-mail mislukt", "det_mail_uit": "e-mail staat uit", "det_mail_niemand": "niemand met deze rol(len)", "alles_uit": "▾ Alles uitklappen", "alles_in": "▴ Alles inklappen", "bijl_aantal": "Bijlagen: %d", "badge_nooit": "Niet verstuurd", "nastuur": "✉ Nasturen aan personen", "na_kop": "Target nasturen aan personen", "na_uitleg": "Kies wie deze target nog moet krijgen, bijvoorbeeld een nieuw lid. Ze krijgen een bericht in het portaal en een e-mail met de bijlagen. Wie de target al kreeg, blijft uit de selectie tenzij je hem aanvinkt.", "na_zoek": "Zoek op naam of rol…", "na_nieuw": "Nieuw: nog niet ontvangen", "na_ontvangen": "Ontvangen", "na_geen_mail": "geen e-mailadres", "na_aantal": "%d gekozen (%d met een e-mailadres).", "na_geen_gekozen": "Kies minstens één persoon.", "na_leeg": "Er zijn geen leden gevonden.", "na_geen_treffer": "Niemand met deze naam.", "na_verstuur": "Versturen", "na_laadfout": "De ledenlijst kon niet worden geladen.", "na_regel": "Nagestuurd op %s aan %s", "na_ok": "bericht in het portaal en e-mail verstuurd", "na_deels": "bericht in het portaal verstuurd, e-mail aan %d van de %d", "na_mislukt": "bericht in het portaal verstuurd, maar de e-mail is mislukt", "na_uit": "alleen een bericht in het portaal (e-mail staat uit)", "na_zonder": "alleen een bericht in het portaal (geen e-mailadres)", "na_meer": "en %d anderen", "act_nagestuurd": "stuurde de target na", "det_aan": "Aan: %s", "veld_maand": "maand", "veld_titel": "titel", "veld_rollen": "rollen", "veld_berichtVoor": "bericht boven de opdracht", "veld_opdracht": "opdracht", "veld_berichtNa": "bericht onder de opdracht", "veld_bijlagen": "bijlagen"};
     const API = 'api_maandtargets.php';
     const LOCALE = 'nl-NL';
     const DEC = ',';
@@ -62,6 +77,11 @@
     let weg = new Set();
     let telTimer = null;
     let bezig = false;
+    const open = new Set();      // Welke tegels zijn uitgeklapt en voor welke de standaardstand al is bepaald (deze maand staat standaard open). Blijft bewaard als de lijst opnieuw wordt getekend.
+    const gezien = new Set();
+    let eerderOpen = false;
+    let focusId = null;
+    let naTarget = null;
 
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -123,34 +143,70 @@
         ? `<a href="${url(b)}" target="_blank" rel="noopener" title="${esc(b.naam)}"><img class="mt-foto" src="${url(b)}" alt="${esc(b.naam)}" loading="lazy"></a>`
         : `<a class="mt-doc" href="${url(b, true)}" title="${esc(b.naam)}">📄 ${esc(b.naam)} <span class="mt-grijs">(${grootte(b.grootte)})</span></a>`).join('') + '</div>';
     }
+    // Regels over wat aan losse personen is nagestuurd, voor de tegel, de melding en het logboek.
+    function naNamen(n) {
+      const namen = n.namen || [];
+      const extra = Math.max(0, (n.aantal || 0) - namen.length);
+      return namen.join(', ') + (extra ? ' ' + fmt(UI.na_meer, extra) : '');
+    }
+    function naStatus(n) {
+      if (n.status === 'verstuurd') return UI.na_ok;
+      if (n.status === 'gedeeltelijk') return fmt(UI.na_deels, n.gelukt, n.mailOntvangers);
+      if (n.status === 'mislukt') return UI.na_mislukt;
+      if (n.status === 'niet_ingesteld') return UI.na_uit;
+      return UI.na_zonder;
+    }
+    function naRegel(n) {
+      let s = fmt(UI.na_regel, datumTijd(n.tijd), naNamen(n)) + ': ' + naStatus(n) + '.';
+      if (n.fout && UI['mailfout_' + n.fout]) s += ' ' + UI['mailfout_' + n.fout];
+      return s;
+    }
     function kaartHtml(t) {
-      let h = `<div class="mt-kaart${t.voorJou ? ' mt-jou' : ''}">`;
-      h += `<div class="mt-titelrij"><span class="mt-titel">${esc(t.titel)}</span>${t.voorJou ? `<span class="badge groen">${esc(UI.voor_jou)}</span>` : ''}</div>`;
-      h += `<div class="mt-meta">${esc(maandLabel(t.maand))} · ${esc(UI.voor)} ${t.rollenNamen.map(esc).join(', ')}</div>`;
+      let h = `<details class="mt-kaart${t.voorJou ? ' mt-jou' : ''}" data-id="${esc(t.id)}"${open.has(t.id) ? ' open' : ''}>`;
+      h += `<summary class="mt-kop"><span class="mt-pijl" aria-hidden="true"></span><span class="mt-kopinhoud"><span class="mt-titelrij"><span class="mt-titel">${esc(t.titel)}</span>`
+        + (t.voorJou ? `<span class="badge groen">${esc(UI.voor_jou)}</span>` : '')
+        + (data.mag && !t.mail ? `<span class="badge grijs">${esc(UI.badge_nooit)}</span>` : '')
+        + (t.bijlagen.length ? `<span class="mt-bijltel" title="${esc(fmt(UI.bijl_aantal, t.bijlagen.length))}">📎 ${t.bijlagen.length}</span>` : '')
+        + `</span><span class="mt-meta">${esc(maandLabel(t.maand))} · ${esc(UI.voor)} ${t.rollenNamen.map(esc).join(', ')}</span></span></summary>`;
+      h += '<div class="mt-inhoud">';
       if (t.berichtVoor) h += `<div class="mt-tekst">${tekstHtml(t.berichtVoor)}</div>`;
       h += `<div class="mt-tekst mt-opdracht">${tekstHtml(t.opdracht)}</div>`;
       if (t.berichtNa) h += `<div class="mt-tekst">${tekstHtml(t.berichtNa)}</div>`;
       if (t.bijlagen.length) h += bijlagenHtml(t);
       h += `<div class="mt-voet">${esc(fmt(UI.geplaatst, t.door, datum(t.gemaaktOp)))}${t.gewijzigdOp ? ' · ' + esc(fmt(UI.gewijzigd, t.gewijzigdDoor || '', datum(t.gewijzigdOp))) : ''}</div>`;
       h += `<div class="mt-voet">${esc(verzendTekst(t.mail))}</div>`;
+      (t.nagestuurd || []).slice(0, 3).forEach((n) => { h += `<div class="mt-voet">${esc(naRegel(n))}</div>`; });
       if (data.mag) {
         h += `<div class="mt-acties">`
           + `<button type="button" class="secondary" data-actie="bewerk" data-id="${esc(t.id)}">${esc(UI.bewerk)}</button>`
           + `<button type="button" class="secondary" data-actie="verstuur" data-id="${esc(t.id)}">${esc(t.mail ? UI.opnieuw : UI.verstuur)}</button>`
+          + `<button type="button" class="secondary" data-actie="nastuur" data-id="${esc(t.id)}">${esc(UI.nastuur)}</button>`
           + `<button type="button" class="secondary" data-actie="verwijder" data-id="${esc(t.id)}">${esc(UI.verwijder)}</button>`
           + `</div>`;
       }
-      return h + '</div>';
+      return h + '</div></details>';
+    }
+    function alleOpen() { return data.targets.length > 0 && data.targets.every((t) => open.has(t.id)); }
+    function werkAllesKnop() {
+      const k = $('mt-lijst').querySelector('button[data-alles]');
+      if (k && data) k.textContent = alleOpen() ? UI.alles_in : UI.alles_uit;
     }
     function render() {
       const nu = data.nu;
+      if (focusId) {
+        const f = data.targets.find((x) => x.id === focusId);
+        if (f) { open.add(f.id); gezien.add(f.id); if (f.maand < nu) eerderOpen = true; }
+        focusId = null;
+      }
+      data.targets.forEach((t) => { if (!gezien.has(t.id)) { gezien.add(t.id); if (t.maand === nu) open.add(t.id); } });
       const nuT = data.targets.filter((t) => t.maand === nu);
       const komend = data.targets.filter((t) => t.maand > nu).sort((a, b) => a.maand.localeCompare(b.maand) || a.gemaaktOp - b.gemaaktOp);
       const eerder = data.targets.filter((t) => t.maand < nu);
-      let h = `<div class="mt-groep">${esc(UI.grp_nu)} — ${esc(maandLabel(nu))}</div>`;
+      const alles = data.targets.length > 1 ? `<button type="button" class="secondary mt-alles" data-alles="1">${esc(alleOpen() ? UI.alles_in : UI.alles_uit)}</button>` : '';
+      let h = `<div class="mt-groep mt-groeprij"><span>${esc(UI.grp_nu)} — ${esc(maandLabel(nu))}</span>${alles}</div>`;
       h += nuT.length ? nuT.map(kaartHtml).join('') : `<p class="mt-leeg">${esc(data.targets.length ? fmt(UI.geen_nu, maandLabel(nu)) : UI.geen_ooit)}</p>`;
       if (komend.length) h += `<div class="mt-groep">${esc(UI.grp_komend)}</div>` + komend.map(kaartHtml).join('');
-      if (eerder.length) h += `<details class="mt-eerder"><summary>${esc(UI.grp_eerder)} (${eerder.length})</summary>${eerder.map(kaartHtml).join('')}</details>`;
+      if (eerder.length) h += `<details class="mt-eerder"${eerderOpen ? ' open' : ''}><summary>${esc(UI.grp_eerder)} (${eerder.length})</summary>${eerder.map(kaartHtml).join('')}</details>`;
       $('mt-lijst').innerHTML = h;
       $('mt-btn-nieuw').style.display = data.mag ? '' : 'none';
     }
@@ -179,6 +235,7 @@
       const r = await post('versturen', { id: t.id });
       if (!r.ok) melding(r.d.error || UI.fout_algemeen, true);
       else melding(verzendTekst(r.d.verzending), r.d.verzending && (r.d.verzending.status === 'mislukt'));
+      focusId = t.id;
       await laad();
     }
     async function verwijder(t, knop) {
@@ -262,6 +319,22 @@
             <h2>${esc(UI.log_titel)}</h2>
             <div id="mt-log-inhoud"></div>
           </div>
+        </div>
+        <div id="mt-na-modal" class="modal-backdrop" style="display:none;">
+          <div class="modal" style="max-width:580px;">
+            <button type="button" class="modal-close" id="mt-na-x" aria-label="${esc(UI.annuleer)}">✕</button>
+            <h2>${esc(UI.na_kop)}</h2>
+            <div class="mt-hint" id="mt-na-doel" style="font-weight:700; color:var(--ink);"></div>
+            <p class="mt-na-uitleg">${esc(UI.na_uitleg)}</p>
+            <input id="mt-na-zoek" type="search" placeholder="${esc(UI.na_zoek)}" autocomplete="off">
+            <div id="mt-na-lijst" class="mt-rollen mt-personen" style="margin-top:8px;"></div>
+            <div class="mt-hint" id="mt-na-aantal"></div>
+            <div id="mt-na-fout" class="mt-fout" role="alert"></div>
+            <div style="margin-top:14px; display:flex; gap:8px; justify-content:flex-end;">
+              <button type="button" class="secondary" id="mt-na-annuleer">${esc(UI.annuleer)}</button>
+              <button type="button" class="primary" id="mt-na-verstuur">${esc(UI.na_verstuur)}</button>
+            </div>
+          </div>
         </div>`;
       while (w.firstChild) document.body.appendChild(w.firstChild);
       $('mt-modal-x').onclick = sluitForm;
@@ -287,6 +360,11 @@
       $('mt-f-rollen').onchange = werkAantal;
       $('mt-f-maand').onchange = werkTitelHint;
       $('mt-f-jaar').onchange = werkTitelHint;
+      $('mt-na-x').onclick = sluitNa;
+      $('mt-na-annuleer').onclick = sluitNa;
+      $('mt-na-verstuur').onclick = naVerstuur;
+      $('mt-na-zoek').oninput = naFilter;
+      $('mt-na-lijst').onchange = naWerkAantal;
       $('mt-log-x').onclick = () => { $('mt-log-modal').style.display = 'none'; };
       $('mt-log-modal').onclick = (e) => { if (e.target === $('mt-log-modal')) $('mt-log-modal').style.display = 'none'; };
     }
@@ -352,6 +430,7 @@
         let d = {};
         try { d = await res.json(); } catch (e) { /* geen JSON */ }
         if (!res.ok) { formFout(d.error || UI.fout_algemeen); return; }
+        focusId = (d.target && d.target.id) || (bewerk && bewerk.id) || null;
         sluitForm();
         melding(d.verzending ? verzendTekst(d.verzending) : UI.opgeslagen, !!(d.verzending && d.verzending.status === 'mislukt'));
         await laad();
@@ -361,6 +440,75 @@
         bezig = false;
         knop.disabled = false;
         knop.textContent = UI.opslaan;
+      }
+    }
+
+    // ---- Nasturen aan personen ------------------------------------------------------------------------------
+    // Venster om de target na te sturen aan personen; nieuwe leden staan al aangevinkt.
+    function sluitNa() { $('mt-na-modal').style.display = 'none'; naTarget = null; }
+    function naWerkAantal() {
+      const rijen = [...document.querySelectorAll('#mt-na-lijst input:checked')];
+      const metMail = rijen.filter((i) => i.dataset.mail === '1').length;
+      $('mt-na-aantal').textContent = fmt(UI.na_aantal, rijen.length, metMail) + (data.mailAan ? '' : ' ' + UI.f_mail_uit);
+      $('mt-na-verstuur').disabled = rijen.length === 0;
+    }
+    function naFilter() {
+      const q = $('mt-na-zoek').value.trim().toLowerCase();
+      let zichtbaar = 0;
+      document.querySelectorAll('#mt-na-lijst label.mt-rol').forEach((l) => {
+        const toon = !q || l.dataset.zoek.includes(q);
+        l.style.display = toon ? '' : 'none';
+        if (toon) zichtbaar++;
+      });
+      const g = $('mt-na-geen');
+      if (g) g.style.display = zichtbaar ? 'none' : '';
+    }
+    async function openNa(t) {
+      maakModals();
+      naTarget = t;
+      $('mt-na-fout').textContent = '';
+      $('mt-na-doel').textContent = `${t.titel} · ${maandLabel(t.maand)}`;
+      $('mt-na-zoek').value = '';
+      $('mt-na-lijst').innerHTML = `<p class="mt-leeg">${esc(UI.laden)}</p>`;
+      $('mt-na-aantal').textContent = '';
+      $('mt-na-verstuur').disabled = true;
+      $('mt-na-modal').style.display = 'flex';
+      try {
+        const res = await fetch(`${API}?action=personen&id=${encodeURIComponent(t.id)}`, { cache: 'no-store', credentials: 'same-origin' });
+        const d = await res.json();
+        if (!res.ok) throw new Error('http');
+        if (naTarget !== t) return;
+        $('mt-na-lijst').innerHTML = d.personen.length
+          ? d.personen.map((p) => `<label class="mt-rol" data-zoek="${esc((p.naam + ' ' + p.rollenNamen.join(' ')).toLowerCase())}"><input type="checkbox" value="${esc(p.id)}" data-mail="${p.metMail ? '1' : '0'}"${p.status === 'nieuw' ? ' checked' : ''}> <span>${esc(p.naam)}</span> <span class="mt-grijs">(${esc(p.rollenNamen.join(', '))})</span>${p.status === 'nieuw' ? ` <span class="badge groen">${esc(UI.na_nieuw)}</span>` : ''}${p.status === 'ontvangen' ? ` <span class="badge grijs">${esc(UI.na_ontvangen)}</span>` : ''}${p.metMail ? '' : ` <span class="mt-grijs">${esc(UI.na_geen_mail)}</span>`}</label>`).join('') + `<p class="mt-leeg" id="mt-na-geen" style="display:none;">${esc(UI.na_geen_treffer)}</p>`
+          : `<p class="mt-leeg">${esc(UI.na_leeg)}</p>`;
+        naWerkAantal();
+      } catch (e) {
+        $('mt-na-lijst').innerHTML = `<p class="mt-fout">${esc(UI.na_laadfout)}</p>`;
+      }
+    }
+    async function naVerstuur() {
+      if (bezig || !naTarget) return;
+      const ids = [...document.querySelectorAll('#mt-na-lijst input:checked')].map((i) => i.value);
+      if (!ids.length) { $('mt-na-fout').textContent = UI.na_geen_gekozen; return; }
+      $('mt-na-fout').textContent = '';
+      bezig = true;
+      const knop = $('mt-na-verstuur');
+      knop.disabled = true;
+      knop.textContent = UI.bezig;
+      try {
+        const r = await post('versturen_personen', { id: naTarget.id, personen: ids });
+        if (!r.ok) { $('mt-na-fout').textContent = r.d.error || UI.fout_versturen; return; }
+        focusId = naTarget.id;
+        sluitNa();
+        const n = r.d.verzending;
+        melding(n ? naRegel(n) : UI.opgeslagen, !!(n && n.status === 'mislukt'));
+        await laad();
+      } catch (e) {
+        $('mt-na-fout').textContent = UI.fout_versturen;
+      } finally {
+        bezig = false;
+        knop.disabled = false;
+        knop.textContent = UI.na_verstuur;
       }
     }
 
@@ -374,6 +522,10 @@
       if (r.bijlagenToegevoegd && r.bijlagenToegevoegd.length) det.push(fmt(UI.det_bijl_plus, r.bijlagenToegevoegd.join(', ')));
       if (r.bijlagenVerwijderd && r.bijlagenVerwijderd.length) det.push(fmt(UI.det_bijl_min, r.bijlagenVerwijderd.join(', ')));
       if (r.actie === 'verstuurd' && r.mail) det.push(verzendDetail(r.mail));
+      if (r.actie === 'nagestuurd') {
+        det.push(fmt(UI.det_aan, naNamen({ namen: r.personenNamen, aantal: r.personenAantal })));
+        if (r.mail) det.push(naStatus(r.mail));
+      }
       return `<tr><td class="mt-nw">${esc(datumTijd(r.tijd))}</td><td>${esc(r.door || '—')}</td><td>${esc(actie || r.actie)} <strong>${esc(r.titel)}</strong> <span class="mt-grijs">(${esc(maandLabel(r.maand))})</span>${det.map((x) => `<div class="mt-grijs">${esc(x)}</div>`).join('')}</td></tr>`;
     }
     async function toonLog() {
@@ -395,14 +547,34 @@
     }
 
     $('mt-lijst').addEventListener('click', (e) => {
+      if (!data) return;
+      if (e.target.closest('button[data-alles]')) {
+        const uit = alleOpen();
+        data.targets.forEach((t) => { if (uit) open.delete(t.id); else open.add(t.id); });
+        eerderOpen = !uit;
+        render();
+        return;
+      }
       const b = e.target.closest('button[data-actie]');
-      if (!b || !data) return;
+      if (!b) return;
       const t = data.targets.find((x) => x.id === b.dataset.id);
       if (!t) return;
       if (b.dataset.actie === 'bewerk') openForm(t);
       else if (b.dataset.actie === 'verstuur') verstuur(t, b);
+      else if (b.dataset.actie === 'nastuur') openNa(t);
       else if (b.dataset.actie === 'verwijder') verwijder(t, b);
     });
+    // Het toggle-event borrelt niet op, daarom luisteren we in de vangfase op de lijst. Zo onthouden we open en dicht.
+    $('mt-lijst').addEventListener('toggle', (e) => {
+      const d = e.target;
+      if (!d || !d.classList) return;
+      if (d.classList.contains('mt-kaart')) {
+        if (d.open) open.add(d.dataset.id); else open.delete(d.dataset.id);
+        werkAllesKnop();
+      } else if (d.classList.contains('mt-eerder')) {
+        eerderOpen = d.open;
+      }
+    }, true);
     $('mt-btn-nieuw').addEventListener('click', () => { if (data) openForm(null); });
     $('mt-btn-log').addEventListener('click', toonLog);
     window.laadMaandTargets = laad;

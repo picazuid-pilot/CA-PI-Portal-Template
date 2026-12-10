@@ -12,6 +12,8 @@ const MAANDTARGET_MAIL_PER_BERICHT = 50;
 const MAANDTARGET_FOTO_MAX_PX = 2000;
 const MAANDTARGET_FOTO_MAX_PIXELS = 30000000;
 const MAANDTARGET_SOORTEN = ['nieuw', 'bijgewerkt', 'herinnering'];
+const MAANDTARGET_PERSONEN_MAX = 200;
+const MAANDTARGET_NAGESTUURD_MAX = 200;
 
 // ---- Limieten ---------------------------------------------------------------------------------------------------------
 // Attachment limits. The total after processing stays below MAANDTARGET_BIJLAGEN_MB (default 12 MB) so the e-mail with attachments fits most mail servers. A request is also bounded by the PHP settings of the host.
@@ -192,13 +194,24 @@ function maandtarget_valideer($in, $bestaand) {
 
 // ---- Ontvangers -------------------------------------------------------------------------------------------------------
 // Recipients are all accounts holding one of the chosen roles (read live from member management). The counts per role are for the chair only.
-function maandtarget_ontvangers($rollen) {
+function maandtarget_personen() {
     $uit = [];
     foreach (read_json(DATA_DIR . '/users.json', []) as $u) {
         if (!is_array($u) || empty($u['id'])) continue;
-        if (count(array_intersect(normaliseer_gebruiker_rollen($u)['roles'], (array)$rollen)) === 0) continue;
         $mail = trim((string)($u['email'] ?? ''));
-        $uit[] = ['id' => (string)$u['id'], 'naam' => (string)($u['name'] ?? ''), 'email' => filter_var($mail, FILTER_VALIDATE_EMAIL) ? $mail : ''];
+        $uit[] = [
+            'id' => (string)$u['id'], 'naam' => (string)($u['name'] ?? ''),
+            'email' => filter_var($mail, FILTER_VALIDATE_EMAIL) ? $mail : '',
+            'rollen' => array_values(array_unique(array_filter((array)normaliseer_gebruiker_rollen($u)['roles'], 'is_string'))),
+            'aangemaakt' => (int)($u['createdAt'] ?? 0),
+        ];
+    }
+    return $uit;
+}
+function maandtarget_ontvangers($rollen) {
+    $uit = [];
+    foreach (maandtarget_personen() as $p) {
+        if (count(array_intersect($p['rollen'], (array)$rollen)) > 0) $uit[] = $p;
     }
     return $uit;
 }
@@ -397,6 +410,18 @@ function maandtarget_publiek($t) {
     $rollen = array_values((array)($t['rollen'] ?? []));
     $mail = is_array($t['mail'] ?? null) ? $t['mail'] : null;
     if ($mail && !maandtarget_mag_beheren()) unset($mail['fout']);
+    $na = [];
+    foreach (array_reverse(array_values(array_filter((array)($t['nagestuurd'] ?? []), 'is_array'))) as $n) {
+        $item = [
+            'tijd' => (int)($n['tijd'] ?? 0), 'door' => (string)($n['door'] ?? ''), 'aantal' => (int)($n['aantal'] ?? 0),
+            'namen' => array_slice(array_values(array_filter((array)($n['namen'] ?? []), 'is_string')), 0, 5),
+            'status' => (string)($n['status'] ?? ''), 'portaal' => (int)($n['portaal'] ?? 0),
+            'mailOntvangers' => (int)($n['mailOntvangers'] ?? 0), 'gelukt' => (int)($n['gelukt'] ?? 0),
+        ];
+        if (!empty($n['fout']) && maandtarget_mag_beheren()) $item['fout'] = (string)$n['fout'];
+        $na[] = $item;
+        if (count($na) >= 10) break;
+    }
     return [
         'id' => $t['id'], 'maand' => $t['maand'], 'titel' => $t['titel'],
         'rollen' => $rollen, 'rollenNamen' => maandtarget_rollen_namen($rollen),
@@ -405,7 +430,7 @@ function maandtarget_publiek($t) {
         'door' => (string)($t['door'] ?? ''), 'gemaaktOp' => (int)($t['gemaaktOp'] ?? 0),
         'gewijzigdOp' => $t['gewijzigdOp'] ?? null, 'gewijzigdDoor' => $t['gewijzigdDoor'] ?? null,
         'voorJou' => count(array_intersect(current_user_roles(), $rollen)) > 0,
-        'mail' => $mail,
+        'mail' => $mail, 'nagestuurd' => $na,
     ];
 }
 function maandtargets_publiek_lijst() {
@@ -504,11 +529,11 @@ function maandtarget_verwijder($id) {
 // Sending: a portal message for everyone holding the chosen roles, plus an e-mail. The result is kept with the target and logged.
 function maandtarget_url() { return rtrim(APP_URL, '/') . '/locations.php?tab=targets'; }
 function maandtarget_onderwerp($t, $soort) {
-    $f = ['nieuw' => 'New monthly target: %s', 'bijgewerkt' => 'Updated: %s', 'herinnering' => 'Reminder: %s'];
+    $f = ['nieuw' => 'New monthly target: %s', 'bijgewerkt' => 'Updated: %s', 'herinnering' => 'Reminder: %s', 'nagestuurd' => 'Monthly target: %s'];
     return sprintf($f[$soort] ?? $f['herinnering'], $t['titel']);
 }
 function maandtarget_intro($t, $soort) {
-    $f = ['nieuw' => 'A new monthly target has been set for %s.', 'bijgewerkt' => 'The monthly target for %s has been updated. This is the new version.', 'herinnering' => 'A reminder of the monthly target for %s.'];
+    $f = ['nieuw' => 'A new monthly target has been set for %s.', 'bijgewerkt' => 'The monthly target for %s has been updated. This is the new version.', 'herinnering' => 'A reminder of the monthly target for %s.', 'nagestuurd' => 'The chair is forwarding you the monthly target for %s.'];
     return sprintf($f[$soort] ?? $f['herinnering'], maandtarget_maand_label($t['maand']));
 }
 function maandtarget_bijlagen_tekst($t) {
@@ -541,7 +566,7 @@ function maandtarget_mailtekst($t, $soort) {
         $r[] = 'Attached to this e-mail:';
         foreach ($b as $regel) $r[] = '- ' . $regel;
     }
-    array_push($r, '', sprintf('See the target in the portal: %s', maandtarget_url()), '', 'Kind regards,', sprintf('%s, on behalf of %s', $naam, DISTRICT_NAME), '', 'You are receiving this e-mail because you hold one of the roles this target is meant for.');
+    array_push($r, '', sprintf('See the target in the portal: %s', maandtarget_url()), '', 'Kind regards,', sprintf('%s, on behalf of %s', $naam, DISTRICT_NAME), '', $soort === 'nagestuurd' ? 'You are receiving this e-mail because the chair has forwarded this target to you.' : 'You are receiving this e-mail because you hold one of the roles this target is meant for.');
     return implode("\n", $r);
 }
 // Building the e-mail message: text as quoted-printable, attachments as base64 in a multipart message.
@@ -675,12 +700,8 @@ function maandtarget_mail_bulk($adressen, $onderwerp, $tekst, $bijlagen) {
     if ($gelukt === $totaal) $res[2] = null;
     return $res;
 }
-/** @return array|null verzendresultaat (ook bewaard bij de target) */
-function maandtarget_verstuur($id, $soort) {
-    if (!in_array($soort, MAANDTARGET_SOORTEN, true)) $soort = 'herinnering';
-    $t = maandtarget_zoek($id);
-    if (!$t) return null;
-    $ontvangers = maandtarget_ontvangers($t['rollen']);
+/** Kern: bericht in het portaal en e-mail met de bijlagen naar een lijst ontvangers (zonder iets op te slaan). */
+function maandtarget_verzend($t, $ontvangers, $soort) {
     $adressen = array_values(array_filter(array_column($ontvangers, 'email'), 'strlen'));
     $res = ['soort' => $soort, 'tijd' => time() * 1000, 'ontvangers' => count($ontvangers), 'portaal' => 0, 'mailOntvangers' => count($adressen), 'gelukt' => 0, 'mislukt' => 0, 'status' => 'geen_ontvangers', 'fout' => null];
     if ($ontvangers) {
@@ -703,13 +724,85 @@ function maandtarget_verstuur($id, $soort) {
             $res['status'] = $ok > 0 && $mis === 0 ? 'verstuurd' : ($ok > 0 ? 'gedeeltelijk' : 'mislukt');
         }
     }
-    maandtargets_opslag_wijzig(static function (&$d) use ($id, $res) {
+    return $res;
+}
+/** @return array|null verzendresultaat (ook bewaard bij de target) */
+function maandtarget_verstuur($id, $soort) {
+    if (!in_array($soort, MAANDTARGET_SOORTEN, true)) $soort = 'herinnering';
+    $t = maandtarget_zoek($id);
+    if (!$t) return null;
+    $ontvangers = maandtarget_ontvangers($t['rollen']);
+    $res = maandtarget_verzend($t, $ontvangers, $soort);
+    $ids = array_column($ontvangers, 'id');
+    maandtargets_opslag_wijzig(static function (&$d) use ($id, $res, $ids) {
         foreach ($d as &$r) {
-            if (is_array($r) && ($r['id'] ?? '') === $id) $r['mail'] = $res;
+            if (is_array($r) && ($r['id'] ?? '') === $id) {
+                $r['mail'] = $res;
+                $r['ontvangen'] = array_values(array_unique(array_merge(array_filter((array)($r['ontvangen'] ?? []), 'is_string'), $ids)));
+            }
         }
     });
     maandtargets_log_voeg_toe(['actie' => 'verstuurd', 'targetId' => $id, 'maand' => $t['maand'], 'titel' => $t['titel'], 'rollen' => $t['rollen'], 'mail' => $res]);
     return $res;
+}
+
+// ---- Nasturen aan losse personen --------------------------------------------------------------------------------------
+// Forwarding to individual people, for example a new member who joined after the first send. The earlier send stays as it is; the forwarding is stored and logged separately.
+/** Alle leden met per persoon: ontvangen (kreeg de target al), nieuw (heeft een rol van de target maar kreeg hem nog niet) of leeg. */
+function maandtarget_personen_lijst($t) {
+    $rollen = (array)($t['rollen'] ?? []);
+    $gevolgd = is_array($t['ontvangen'] ?? null);
+    $kreeg = $gevolgd ? array_flip(array_filter($t['ontvangen'], 'is_string')) : [];
+    foreach ((array)($t['nagestuurd'] ?? []) as $n) {
+        foreach (is_array($n) ? (array)($n['personen'] ?? []) : [] as $pid) {
+            if (is_string($pid)) $kreeg[$pid] = true;
+        }
+    }
+    $mailTijd = is_array($t['mail'] ?? null) ? (int)($t['mail']['tijd'] ?? 0) : 0;
+    $uit = [];
+    foreach (maandtarget_personen() as $p) {
+        $heeftRol = count(array_intersect($p['rollen'], $rollen)) > 0;
+        $status = '';
+        if (isset($kreeg[$p['id']])) $status = 'ontvangen';
+        elseif ($mailTijd > 0 && $heeftRol && ($gevolgd || $p['aangemaakt'] > $mailTijd)) $status = 'nieuw';
+        $uit[] = ['id' => $p['id'], 'naam' => $p['naam'], 'rollenNamen' => maandtarget_rollen_namen($p['rollen']), 'metMail' => $p['email'] !== '', 'status' => $status];
+    }
+    usort($uit, static function ($a, $b) {
+        return ((int)($b['status'] === 'nieuw') <=> (int)($a['status'] === 'nieuw')) ?: strcmp(mb_strtolower($a['naam']), mb_strtolower($b['naam']));
+    });
+    return $uit;
+}
+/** @return array|null verzendresultaat met namen; null als de target of alle gekozen personen niet bestaan */
+function maandtarget_verstuur_naar($id, $persoonIds) {
+    $t = maandtarget_zoek($id);
+    if (!$t) return null;
+    $gekozen = array_flip(array_filter((array)$persoonIds, 'is_string'));
+    $ontvangers = [];
+    foreach (maandtarget_personen() as $p) {
+        if (isset($gekozen[$p['id']])) $ontvangers[] = $p;
+    }
+    if (!$ontvangers) return null;
+    $res = maandtarget_verzend($t, $ontvangers, 'nagestuurd');
+    [$naam] = maandtarget_wie();
+    $namen = array_slice(array_column($ontvangers, 'naam'), 0, 100);
+    $item = [
+        'tijd' => $res['tijd'], 'door' => $naam, 'personen' => array_column($ontvangers, 'id'), 'namen' => $namen, 'aantal' => count($ontvangers),
+        'portaal' => $res['portaal'], 'mailOntvangers' => $res['mailOntvangers'], 'gelukt' => $res['gelukt'], 'mislukt' => $res['mislukt'],
+        'status' => $res['status'], 'fout' => $res['fout'],
+    ];
+    maandtargets_opslag_wijzig(static function (&$d) use ($id, $item) {
+        foreach ($d as &$r) {
+            if (is_array($r) && ($r['id'] ?? '') === $id) {
+                $lijst = array_values(array_filter((array)($r['nagestuurd'] ?? []), 'is_array'));
+                $lijst[] = $item;
+                $r['nagestuurd'] = array_slice($lijst, -MAANDTARGET_NAGESTUURD_MAX);
+            }
+        }
+    });
+    maandtargets_log_voeg_toe(['actie' => 'nagestuurd', 'targetId' => $id, 'maand' => $t['maand'], 'titel' => $t['titel'], 'personenNamen' => $namen, 'personenAantal' => count($ontvangers), 'mail' => $res]);
+    unset($item['personen']);
+    $item['namen'] = array_slice($item['namen'], 0, 5);
+    return $item;
 }
 
 // ---- Agenda -----------------------------------------------------------------------------------------------------------

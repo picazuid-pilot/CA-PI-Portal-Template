@@ -71,6 +71,15 @@ switch ($action) {
         break;
     }
 
+    // Alle leden voor het nastuurvenster, met per persoon of hij de target al kreeg of nieuw is voor de rollen van de target.
+    case 'personen': {
+        if (!maandtarget_mag_beheren()) respond(['error' => 'Alleen de voorzitter kan maandelijkse targets plaatsen, wijzigen of verwijderen.'], 403);
+        $t = maandtarget_zoek((string)($_GET['id'] ?? ''));
+        if (!$t) respond(['error' => 'Deze target bestaat niet (meer).'], 404);
+        respond(['personen' => maandtarget_personen_lijst($t), 'mailAan' => defined('SMTP_HOST') && SMTP_HOST !== '']);
+        break;
+    }
+
     // Schrijfacties alleen voor de voorzitter; mail versturen is begrensd tot 12 keer per uur.
     case 'aanmaken': {
         if (!maandtarget_mag_beheren()) respond(['error' => 'Alleen de voorzitter kan maandelijkse targets plaatsen, wijzigen of verwijderen.'], 403);
@@ -118,6 +127,24 @@ switch ($action) {
         $soort = (string)($in['soort'] ?? '');
         if (!in_array($soort, MAANDTARGET_SOORTEN, true)) $soort = empty($t['mail']) ? 'nieuw' : 'herinnering';
         $verzending = maandtarget_verstuur($t['id'], $soort);
+        maandtarget_telt_mail($verzending);
+        respond(['ok' => true, 'target' => maandtarget_publiek(maandtarget_zoek($t['id'])), 'verzending' => $verzending]);
+        break;
+    }
+
+    // Nasturen aan gekozen personen: bericht in het portaal en e-mail met de bijlagen. Alleen via POST en met dezelfde mailbegrenzing als versturen.
+    case 'versturen_personen': {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { header('Allow: POST'); respond(['error' => 'Deze actie vereist een POST-aanvraag.'], 405); }
+        if (!maandtarget_mag_beheren()) respond(['error' => 'Alleen de voorzitter kan maandelijkse targets plaatsen, wijzigen of verwijderen.'], 403);
+        $in = maandtarget_invoer();
+        $t = maandtarget_zoek((string)($in['id'] ?? ''));
+        if (!$t) respond(['error' => 'Deze target bestaat niet (meer).'], 404);
+        $ids = array_values(array_unique(array_filter(is_array($in['personen'] ?? null) ? $in['personen'] : [], static function ($x) { return is_string($x) && $x !== ''; })));
+        if (!$ids) respond(['error' => 'Kies minstens één persoon.'], 400);
+        if (count($ids) > MAANDTARGET_PERSONEN_MAX) respond(['error' => sprintf('Je kunt een target aan maximaal %d personen tegelijk nasturen.', MAANDTARGET_PERSONEN_MAX)], 400);
+        if (!maandtarget_mag_mailen()) respond(['error' => 'Er zijn de laatste tijd veel e-mails verstuurd. Probeer het over een uur opnieuw.'], 429);
+        $verzending = maandtarget_verstuur_naar($t['id'], $ids);
+        if (!$verzending) respond(['error' => 'Kies minstens één persoon.'], 400);
         maandtarget_telt_mail($verzending);
         respond(['ok' => true, 'target' => maandtarget_publiek(maandtarget_zoek($t['id'])), 'verzending' => $verzending]);
         break;
