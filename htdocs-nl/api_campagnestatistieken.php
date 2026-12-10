@@ -74,8 +74,8 @@ switch ($action) {
         foreach ($allePosts as $x) { $tp++; if (in_array($x['status'], ['ingepland', 'geplaatst'], true)) $tpp++; }
         $lijst = array_values($rij);
         usort($lijst, function ($a, $b) { return strcmp($b['datum'], $a['datum']) ?: strcmp($a['naam'], $b['naam']); });
-        respond(['ik' => ['slug' => current_user_slug(), 'admin' => heeft_rol(['admin'])], 'campagnes' => $lijst, 'zonder' => $zonder, 'verwijderd' => (object)array_diff_key($samen['verwijderd'], $rij),
-            'totalen' => ['campagnes' => count($rij), 'uitgevoerd' => $uitgevoerd, 'mails' => $tm, 'mailsPlan' => $tmp, 'posts' => $tp, 'postsPlan' => $tpp, 'acties30' => $samen['dertig']]]);
+        respond(['ik' => ['slug' => current_user_slug(), 'admin' => heeft_rol(['admin']), 'vasteIt' => heeft_vaste_it()], 'campagnes' => $lijst, 'zonder' => $zonder, 'verwijderd' => (object)array_diff_key($samen['verwijderd'], $rij),
+            'totalen' => ['campagnes' => count($rij), 'uitgevoerd' => $uitgevoerd, 'mails' => $tm, 'mailsPlan' => $tmp, 'posts' => $tp, 'postsPlan' => $tpp, 'acties30' => $samen['dertig'], 'logRegels' => array_sum(array_column($samen['per'], 'n'))]]);
         break;
     }
 
@@ -110,6 +110,21 @@ switch ($action) {
         $nieuw = campagne_log('handmatig', 'verwijderd', ['campagneId' => $rij['campagneId'] ?? '', 'tekst' => $rij['tekst'] ?? '', 'extra' => ['id' => $id]]);
         if ($nieuw === '') respond(['error' => 'Opslaan in het logboek is niet gelukt (schrijfrechten op data/?).'], 500);
         respond(['ok' => true]);
+        break;
+    }
+
+    case 'logregel_verwijderen': {   // Alleen vaste IT: een regel definitief uit het logboek halen (zonder spoor) of het hele logboek leegmaken (er blijft één regel achter die dat vastlegt). Onder een bestandsslot, zodat een gelijktijdig toegevoegde regel niet verloren gaat.
+        if (!heeft_vaste_it()) respond(['error' => 'Alleen vaste IT mag het logboek opschonen.'], 403);
+        $in = json_input();
+        $n = campagnelog_regel_wissen($in['id'] ?? '');
+        if ($n === 0) respond(['error' => 'Niet gevonden.'], 404);
+        respond(['ok' => true, 'gewist' => $n]);
+        break;
+    }
+
+    case 'log_wissen': {
+        if (!heeft_vaste_it()) respond(['error' => 'Alleen vaste IT mag het logboek opschonen.'], 403);
+        respond(['ok' => true, 'gewist' => campagnelog_leegmaken()]);
         break;
     }
 

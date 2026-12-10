@@ -50,6 +50,7 @@ if (!heeft_rol(['admin', 'chair', 'social_media_coordinator'])) {
   .cl-acties { display:flex; gap:8px; justify-content:flex-end; margin-top:12px; flex-wrap:wrap; }
   .cl-num { white-space:nowrap; }
   .cl-link { color:var(--primary); cursor:pointer; text-decoration:underline; background:none; border:none; padding:0; font-size:12px; }
+  button.secondary.cl-gevaar { color:#8a1f11; border-color:#e3b5ae; }
 </style>
 </head>
 <body>
@@ -84,7 +85,10 @@ if (!heeft_rol(['admin', 'chair', 'social_media_coordinator'])) {
   </div>
 
   <div class="card">
-    <strong>Activity log</strong>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+      <strong>Activity log</strong>
+      <button class="secondary cl-gevaar" id="cl-wis" style="display:none;" onclick="logLeegmaken()">🗑 Clear the log</button>
+    </div>
     <div class="cl-filters">
       <select id="cl-f-campagne" onchange="logLaden(true)"></select>
       <select id="cl-f-bron" onchange="logLaden(true)">
@@ -127,7 +131,7 @@ if (!heeft_rol(['admin', 'chair', 'social_media_coordinator'])) {
 <script>
 const API = 'api_campaign_statistics.php';
 const LANG = 'en';
-const UI = {"error": "Something went wrong.", "loading": "Loading…", "all_campaigns": "All campaigns", "none_campaign": "No campaign", "deleted_suffix": "deleted", "no_campaigns": "No online campaigns yet. Create one under Campaigns → Other online campaigns.", "executed": "Executed", "sent": "sent", "opened": "opened", "clicked": "clicked", "unsub": "unsubscribed", "no_numbers": "no numbers yet", "updated_on": "updated", "update": "Update numbers", "close": "Close", "emails": "Emails", "posts": "Social posts", "none_mails": "No emails.", "none_posts": "No social posts.", "col_mail": "Email", "col_post": "Post", "col_status": "Status", "col_run": "Run", "col_service": "Service", "col_networks": "Networks", "col_numbers": "Numbers", "col_campaign": "Campaign", "link_none": "— no campaign —", "done": "Updated: %1 email(s) and %2 post(s).", "more": "There are more items; click again to update the rest.", "failed": "Failed: ", "nothing": "Nothing to update. Numbers can only be fetched for emails pushed to a mail service and for posts pushed to BrightBean.", "updating": "Fetching numbers…", "saved": "Activity saved.", "linked": "Link saved.", "confirm_delete": "Delete this manual activity? The deletion stays in the log.", "log_empty": "Nothing logged yet.", "delete": "Delete", "accounts": "accounts", "t_campaigns": "Online campaigns", "t_executed": "executed", "t_mails": "Emails", "t_posts": "Social posts", "delivered": "delivered", "bounced": "bounced", "complaints": "complaints", "only_exec": "Executed campaigns only", "no_log_filter": "Nothing found with these filters.", "manual": "added manually", "items": "items", "t_mails_sub": "sent or scheduled", "t_posts_sub": "published or scheduled", "t_actions": "Actions (30 days)"}, ACTS = {"mail_aangemaakt": "Email created", "mail_gewijzigd": "Email saved", "mail_testmail": "Test email sent to self", "mail_html_export": "HTML export made", "mail_doorgezet": "Email pushed (draft at the service)", "mail_ingepland": "Email scheduled", "mail_doorzetten_mislukt": "Pushing the email failed", "mail_verzonden": "Email sent (reported by the service)", "mail_verwijderd": "Email deleted", "mail_gekoppeld": "Email linked to campaign", "mail_koppeling_gewijzigd": "Email connection changed", "mail_cijfers": "Email numbers updated", "social_aangemaakt": "Social post created", "social_gewijzigd": "Social post saved", "social_verwijderd": "Social post deleted", "social_in_agenda": "Social post put in the calendar (post it yourself)", "social_doorgezet": "Social post pushed (draft in the tool)", "social_ingepland": "Social post scheduled in the tool", "social_doorzetten_mislukt": "Pushing the social post failed", "social_ingetrokken": "Social post withdrawn", "social_geplaatst": "Social post marked as published", "social_terug": "Social post moved back", "social_status": "Social post status updated", "social_gekoppeld": "Social post linked to campaign", "social_koppeling_gewijzigd": "Social connection changed", "social_cijfers": "Social post numbers updated", "campagne_aangemaakt": "Campaign created", "campagne_gewijzigd": "Campaign edited", "campagne_goedgekeurd": "Campaign approved", "campagne_afgewezen": "Campaign rejected", "campagne_verwijderd": "Campaign deleted", "campagne_deelnemer": "Participant added to campaign", "handmatig": "Activity", "verwijderd": "Manual activity deleted"}, MST = {"concept": "Draft", "doorgezet": "Pushed (draft at the service)", "ingepland": "Scheduled", "verzonden": "Sent"}, PST = {"concept": "Draft", "ingepland": "Scheduled", "doorgezet": "Pushed (draft in the tool)", "geplaatst": "Published", "ingetrokken": "Withdrawn"}, CST = {"wacht_op_goedkeuring": "Awaiting approval", "goedgekeurd": "Approved", "afgewezen": "Rejected"}, SOORT = {"mail": "Email", "social": "Social media", "advertentie": "Advertisement", "persbericht": "Press release", "overig": "Other"};
+const UI = {"error": "Something went wrong.", "loading": "Loading…", "all_campaigns": "All campaigns", "none_campaign": "No campaign", "deleted_suffix": "deleted", "no_campaigns": "No online campaigns yet. Create one under Campaigns → Other online campaigns.", "executed": "Executed", "sent": "sent", "opened": "opened", "clicked": "clicked", "unsub": "unsubscribed", "no_numbers": "no numbers yet", "updated_on": "updated", "update": "Update numbers", "close": "Close", "emails": "Emails", "posts": "Social posts", "none_mails": "No emails.", "none_posts": "No social posts.", "col_mail": "Email", "col_post": "Post", "col_status": "Status", "col_run": "Run", "col_service": "Service", "col_networks": "Networks", "col_numbers": "Numbers", "col_campaign": "Campaign", "link_none": "— no campaign —", "done": "Updated: %1 email(s) and %2 post(s).", "more": "There are more items; click again to update the rest.", "failed": "Failed: ", "nothing": "Nothing to update. Numbers can only be fetched for emails pushed to a mail service and for posts pushed to BrightBean.", "updating": "Fetching numbers…", "saved": "Activity saved.", "linked": "Link saved.", "confirm_delete": "Delete this manual activity? The deletion stays in the log.", "log_empty": "Nothing logged yet.", "delete": "Delete", "accounts": "accounts", "t_campaigns": "Online campaigns", "t_executed": "executed", "t_mails": "Emails", "t_posts": "Social posts", "delivered": "delivered", "bounced": "bounced", "complaints": "complaints", "only_exec": "Executed campaigns only", "no_log_filter": "Nothing found with these filters.", "manual": "added manually", "items": "items", "t_mails_sub": "sent or scheduled", "t_posts_sub": "published or scheduled", "t_actions": "Actions (30 days)", "wipe": "Clear the log", "erase": "Erase", "erase_title": "Permanently remove this entry from the log", "confirm_erase": "Permanently erase this entry from the log? This cannot be undone.", "confirm_wipe": "Permanently clear the whole log (%1 entries)? This cannot be undone. One entry stays behind to show that the log was cleared.", "erased": "Entry erased.", "wiped": "Log cleared (%1 entries erased)."}, ACTS = {"mail_aangemaakt": "Email created", "mail_gewijzigd": "Email saved", "mail_testmail": "Test email sent to self", "mail_html_export": "HTML export made", "mail_doorgezet": "Email pushed (draft at the service)", "mail_ingepland": "Email scheduled", "mail_doorzetten_mislukt": "Pushing the email failed", "mail_verzonden": "Email sent (reported by the service)", "mail_verwijderd": "Email deleted", "mail_gekoppeld": "Email linked to campaign", "mail_koppeling_gewijzigd": "Email connection changed", "mail_cijfers": "Email numbers updated", "social_aangemaakt": "Social post created", "social_gewijzigd": "Social post saved", "social_verwijderd": "Social post deleted", "social_in_agenda": "Social post put in the calendar (post it yourself)", "social_doorgezet": "Social post pushed (draft in the tool)", "social_ingepland": "Social post scheduled in the tool", "social_doorzetten_mislukt": "Pushing the social post failed", "social_ingetrokken": "Social post withdrawn", "social_geplaatst": "Social post marked as published", "social_terug": "Social post moved back", "social_status": "Social post status updated", "social_gekoppeld": "Social post linked to campaign", "social_koppeling_gewijzigd": "Social connection changed", "social_cijfers": "Social post numbers updated", "campagne_aangemaakt": "Campaign created", "campagne_gewijzigd": "Campaign edited", "campagne_goedgekeurd": "Campaign approved", "campagne_afgewezen": "Campaign rejected", "campagne_verwijderd": "Campaign deleted", "campagne_deelnemer": "Participant added to campaign", "handmatig": "Activity", "verwijderd": "Manual activity deleted", "log_geleegd": "Log cleared"}, MST = {"concept": "Draft", "doorgezet": "Pushed (draft at the service)", "ingepland": "Scheduled", "verzonden": "Sent"}, PST = {"concept": "Draft", "ingepland": "Scheduled", "doorgezet": "Pushed (draft in the tool)", "geplaatst": "Published", "ingetrokken": "Withdrawn"}, CST = {"wacht_op_goedkeuring": "Awaiting approval", "goedgekeurd": "Approved", "afgewezen": "Rejected"}, SOORT = {"mail": "Email", "social": "Social media", "advertentie": "Advertisement", "persbericht": "Press release", "overig": "Other"};
 const $ = id => document.getElementById(id);
 function esc(s) { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
 function fmt(s, ...a) { return String(s).replace(/%(\d)/g, (m, i) => String(a[i - 1] ?? '')); }
@@ -155,6 +159,7 @@ async function laden() {
   if (!r.ok) { melding(r.data.error || UI.error, 'fout'); return; }
   data = r.data;
   tekenTegels(); tekenCampagnes(); vulKeuzes();
+  $('cl-wis').style.display = (data.ik || {}).vasteIt ? '' : 'none';
   if (open !== null) tekenDetail();
 }
 function tekenTegels() {
@@ -295,7 +300,10 @@ function logRij(r) {
   const wie = r.door ? esc(r.door) : '';
   const kan = (r.campagneId ? esc(campNaam(r.campagneId) || '…') : `<span class="cl-meta">—</span>`);
   const det = logDetails(r);
-  const wis = handmatig && (r.doorSlug === (data.ik || {}).slug || (data.ik || {}).admin) ? `<button class="cl-link" onclick="activiteitWissen('${esc(r.id)}')">${esc(UI.delete)}</button>` : '';
+  const knoppen = [];
+  if (handmatig && (r.doorSlug === (data.ik || {}).slug || (data.ik || {}).admin)) knoppen.push(`<button class="cl-link" onclick="activiteitWissen('${esc(r.id)}')">${esc(UI.delete)}</button>`);
+  if ((data.ik || {}).vasteIt) knoppen.push(`<button class="cl-link" title="${esc(UI.erase_title)}" onclick="logRegelWissen('${esc(r.id)}')">🗑 ${esc(UI.erase)}</button>`);
+  const wis = knoppen.join('<br>');
   const datum = handmatig && (r.extra || {}).datum ? ` <span class="cl-meta">${esc(fmtDatum(r.extra.datum))}</span>` : '';
   return `<tr><td class="cl-num">${esc(fmtTijd(r.t))}</td><td>${wie}</td><td>${kan}</td>
     <td><strong>${esc(label)}</strong>${datum}${r.naam ? ': ' + esc(r.naam) : ''}${r.tekst ? `<div>${esc(r.tekst)}</div>` : ''}${det ? `<div class="cl-meta">${esc(det)}</div>` : ''}</td><td>${wis}</td></tr>`;
@@ -335,6 +343,20 @@ async function activiteitWissen(id) {
   const r = await verstuur('activiteit_verwijderen', { id });
   if (!r.ok) { melding(r.data.error || UI.error, 'fout'); return; }
   await laden(); logLaden(true);
+}
+
+// Permanent IT only: remove one entry from the log for good (no trace) or clear the whole log (one entry stays behind to record that). Done under a file lock so an entry added at the same time is not lost.
+async function logRegelWissen(id) {
+  if (!confirm(UI.confirm_erase)) return;
+  const r = await verstuur('logregel_verwijderen', { id });
+  if (!r.ok) { melding(r.data.error || UI.error, 'fout'); return; }
+  melding(UI.erased, 'ok'); await laden(); logLaden(true);
+}
+async function logLeegmaken() {
+  if (!confirm(fmt(UI.confirm_wipe, getal((data.totalen || {}).logRegels)))) return;
+  const r = await verstuur('log_wissen', {});
+  if (!r.ok) { melding(r.data.error || UI.error, 'fout'); return; }
+  melding(fmt(UI.wiped, getal(r.data.gewist)), 'ok'); await laden(); logLaden(true);
 }
 
 (async () => {

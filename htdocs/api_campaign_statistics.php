@@ -74,8 +74,8 @@ switch ($action) {
         foreach ($allePosts as $x) { $tp++; if (in_array($x['status'], ['ingepland', 'geplaatst'], true)) $tpp++; }
         $lijst = array_values($rij);
         usort($lijst, function ($a, $b) { return strcmp($b['datum'], $a['datum']) ?: strcmp($a['naam'], $b['naam']); });
-        respond(['ik' => ['slug' => current_user_slug(), 'admin' => heeft_rol(['admin'])], 'campagnes' => $lijst, 'zonder' => $zonder, 'verwijderd' => (object)array_diff_key($samen['verwijderd'], $rij),
-            'totalen' => ['campagnes' => count($rij), 'uitgevoerd' => $uitgevoerd, 'mails' => $tm, 'mailsPlan' => $tmp, 'posts' => $tp, 'postsPlan' => $tpp, 'acties30' => $samen['dertig']]]);
+        respond(['ik' => ['slug' => current_user_slug(), 'admin' => heeft_rol(['admin']), 'vasteIt' => heeft_vaste_it()], 'campagnes' => $lijst, 'zonder' => $zonder, 'verwijderd' => (object)array_diff_key($samen['verwijderd'], $rij),
+            'totalen' => ['campagnes' => count($rij), 'uitgevoerd' => $uitgevoerd, 'mails' => $tm, 'mailsPlan' => $tmp, 'posts' => $tp, 'postsPlan' => $tpp, 'acties30' => $samen['dertig'], 'logRegels' => array_sum(array_column($samen['per'], 'n'))]]);
         break;
     }
 
@@ -110,6 +110,21 @@ switch ($action) {
         $nieuw = campagne_log('handmatig', 'verwijderd', ['campagneId' => $rij['campagneId'] ?? '', 'tekst' => $rij['tekst'] ?? '', 'extra' => ['id' => $id]]);
         if ($nieuw === '') respond(['error' => 'Saving to the log failed (write permissions on data/?).'], 500);
         respond(['ok' => true]);
+        break;
+    }
+
+    case 'logregel_verwijderen': {   // Permanent IT only: remove one entry from the log for good (no trace) or clear the whole log (one entry stays behind to record that). Done under a file lock so an entry added at the same time is not lost.
+        if (!heeft_vaste_it()) respond(['error' => 'Only permanent IT may clean up the log.'], 403);
+        $in = json_input();
+        $n = campagnelog_regel_wissen($in['id'] ?? '');
+        if ($n === 0) respond(['error' => 'Not found.'], 404);
+        respond(['ok' => true, 'gewist' => $n]);
+        break;
+    }
+
+    case 'log_wissen': {
+        if (!heeft_vaste_it()) respond(['error' => 'Only permanent IT may clean up the log.'], 403);
+        respond(['ok' => true, 'gewist' => campagnelog_leegmaken()]);
         break;
     }
 

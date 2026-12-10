@@ -50,6 +50,7 @@ if (!heeft_rol(['admin', 'voorzitter', 'social_media_coordinator'])) {
   .cl-acties { display:flex; gap:8px; justify-content:flex-end; margin-top:12px; flex-wrap:wrap; }
   .cl-num { white-space:nowrap; }
   .cl-link { color:var(--primary); cursor:pointer; text-decoration:underline; background:none; border:none; padding:0; font-size:12px; }
+  button.secondary.cl-gevaar { color:#8a1f11; border-color:#e3b5ae; }
 </style>
 </head>
 <body>
@@ -84,7 +85,10 @@ if (!heeft_rol(['admin', 'voorzitter', 'social_media_coordinator'])) {
   </div>
 
   <div class="card">
-    <strong>Logboek</strong>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+      <strong>Logboek</strong>
+      <button class="secondary cl-gevaar" id="cl-wis" style="display:none;" onclick="logLeegmaken()">🗑 Logboek leegmaken</button>
+    </div>
     <div class="cl-filters">
       <select id="cl-f-campagne" onchange="logLaden(true)"></select>
       <select id="cl-f-bron" onchange="logLaden(true)">
@@ -127,7 +131,7 @@ if (!heeft_rol(['admin', 'voorzitter', 'social_media_coordinator'])) {
 <script>
 const API = 'api_campagnestatistieken.php';
 const LANG = 'nl';
-const UI = {"error": "Er ging iets mis.", "loading": "Laden…", "all_campaigns": "Alle campagnes", "none_campaign": "Zonder campagne", "deleted_suffix": "verwijderd", "no_campaigns": "Nog geen online campagnes. Maak er een aan bij Campagnes → Andere online campagnes.", "executed": "Uitgevoerd", "sent": "verzonden", "opened": "geopend", "clicked": "geklikt", "unsub": "afgemeld", "no_numbers": "nog geen cijfers", "updated_on": "bijgewerkt", "update": "Cijfers bijwerken", "close": "Sluiten", "emails": "E-mails", "posts": "Social posts", "none_mails": "Geen e-mails.", "none_posts": "Geen social posts.", "col_mail": "E-mail", "col_post": "Post", "col_status": "Status", "col_run": "Uitvoering", "col_service": "Dienst", "col_networks": "Netwerken", "col_numbers": "Cijfers", "col_campaign": "Campagne", "link_none": "— geen campagne —", "done": "Bijgewerkt: %1 e-mail(s) en %2 post(s).", "more": "Er zijn meer onderdelen; klik nog eens om de rest bij te werken.", "failed": "Niet gelukt: ", "nothing": "Niets om bij te werken. Cijfers kunnen alleen worden opgehaald voor e-mails die bij een mailservice zijn doorgezet en voor posts die bij BrightBean zijn doorgezet.", "updating": "Cijfers ophalen…", "saved": "Activiteit opgeslagen.", "linked": "Koppeling opgeslagen.", "confirm_delete": "Deze handmatige activiteit verwijderen? De verwijdering blijft in het logboek staan.", "log_empty": "Nog niets gelogd.", "delete": "Verwijderen", "accounts": "accounts", "t_campaigns": "Online campagnes", "t_executed": "uitgevoerd", "t_mails": "E-mails", "t_posts": "Social posts", "delivered": "afgeleverd", "bounced": "bounces", "complaints": "klachten", "only_exec": "Alleen uitgevoerde campagnes", "no_log_filter": "Niets gevonden met deze filters.", "manual": "handmatig toegevoegd", "items": "onderdelen", "t_mails_sub": "verzonden of ingepland", "t_posts_sub": "geplaatst of ingepland", "t_actions": "Acties (30 dagen)"}, ACTS = {"mail_aangemaakt": "E-mail aangemaakt", "mail_gewijzigd": "E-mail opgeslagen", "mail_testmail": "Testmail naar jezelf verstuurd", "mail_html_export": "HTML-export gemaakt", "mail_doorgezet": "E-mail doorgezet (concept bij de dienst)", "mail_ingepland": "E-mail ingepland", "mail_doorzetten_mislukt": "Doorzetten van e-mail mislukt", "mail_verzonden": "E-mail verzonden (gemeld door de dienst)", "mail_verwijderd": "E-mail verwijderd", "mail_gekoppeld": "E-mail aan campagne gekoppeld", "mail_koppeling_gewijzigd": "E-mailkoppeling aangepast", "mail_cijfers": "Cijfers van e-mail bijgewerkt", "social_aangemaakt": "Social post aangemaakt", "social_gewijzigd": "Social post opgeslagen", "social_verwijderd": "Social post verwijderd", "social_in_agenda": "Social post in de agenda gezet (zelf plaatsen)", "social_doorgezet": "Social post doorgezet (concept in de tool)", "social_ingepland": "Social post ingepland in de tool", "social_doorzetten_mislukt": "Doorzetten van social post mislukt", "social_ingetrokken": "Social post ingetrokken", "social_geplaatst": "Social post als geplaatst gemarkeerd", "social_terug": "Social post teruggezet", "social_status": "Status van social post bijgewerkt", "social_gekoppeld": "Social post aan campagne gekoppeld", "social_koppeling_gewijzigd": "Social-koppeling aangepast", "social_cijfers": "Cijfers van social post bijgewerkt", "campagne_aangemaakt": "Campagne aangemaakt", "campagne_gewijzigd": "Campagne aangepast", "campagne_goedgekeurd": "Campagne goedgekeurd", "campagne_afgewezen": "Campagne afgewezen", "campagne_verwijderd": "Campagne verwijderd", "campagne_deelnemer": "Deelnemer aan campagne toegevoegd", "handmatig": "Activiteit", "verwijderd": "Handmatige activiteit verwijderd"}, MST = {"concept": "Concept", "doorgezet": "Doorgezet (concept bij de dienst)", "ingepland": "Ingepland", "verzonden": "Verzonden"}, PST = {"concept": "Concept", "ingepland": "Ingepland", "doorgezet": "Doorgezet (concept in de tool)", "geplaatst": "Geplaatst", "ingetrokken": "Ingetrokken"}, CST = {"wacht_op_goedkeuring": "Wacht op goedkeuring", "goedgekeurd": "Goedgekeurd", "afgewezen": "Afgewezen"}, SOORT = {"mail": "E-mail", "social": "Social media", "advertentie": "Advertentie", "persbericht": "Persbericht", "overig": "Overig"};
+const UI = {"error": "Er ging iets mis.", "loading": "Laden…", "all_campaigns": "Alle campagnes", "none_campaign": "Zonder campagne", "deleted_suffix": "verwijderd", "no_campaigns": "Nog geen online campagnes. Maak er een aan bij Campagnes → Andere online campagnes.", "executed": "Uitgevoerd", "sent": "verzonden", "opened": "geopend", "clicked": "geklikt", "unsub": "afgemeld", "no_numbers": "nog geen cijfers", "updated_on": "bijgewerkt", "update": "Cijfers bijwerken", "close": "Sluiten", "emails": "E-mails", "posts": "Social posts", "none_mails": "Geen e-mails.", "none_posts": "Geen social posts.", "col_mail": "E-mail", "col_post": "Post", "col_status": "Status", "col_run": "Uitvoering", "col_service": "Dienst", "col_networks": "Netwerken", "col_numbers": "Cijfers", "col_campaign": "Campagne", "link_none": "— geen campagne —", "done": "Bijgewerkt: %1 e-mail(s) en %2 post(s).", "more": "Er zijn meer onderdelen; klik nog eens om de rest bij te werken.", "failed": "Niet gelukt: ", "nothing": "Niets om bij te werken. Cijfers kunnen alleen worden opgehaald voor e-mails die bij een mailservice zijn doorgezet en voor posts die bij BrightBean zijn doorgezet.", "updating": "Cijfers ophalen…", "saved": "Activiteit opgeslagen.", "linked": "Koppeling opgeslagen.", "confirm_delete": "Deze handmatige activiteit verwijderen? De verwijdering blijft in het logboek staan.", "log_empty": "Nog niets gelogd.", "delete": "Verwijderen", "accounts": "accounts", "t_campaigns": "Online campagnes", "t_executed": "uitgevoerd", "t_mails": "E-mails", "t_posts": "Social posts", "delivered": "afgeleverd", "bounced": "bounces", "complaints": "klachten", "only_exec": "Alleen uitgevoerde campagnes", "no_log_filter": "Niets gevonden met deze filters.", "manual": "handmatig toegevoegd", "items": "onderdelen", "t_mails_sub": "verzonden of ingepland", "t_posts_sub": "geplaatst of ingepland", "t_actions": "Acties (30 dagen)", "wipe": "Logboek leegmaken", "erase": "Wissen", "erase_title": "Deze regel definitief uit het logboek halen", "confirm_erase": "Deze regel definitief uit het logboek wissen? Dit kan niet ongedaan worden gemaakt.", "confirm_wipe": "Het hele logboek (%1 regels) definitief leegmaken? Dit kan niet ongedaan worden gemaakt. Er blijft één regel achter die laat zien dat het logboek is leeggemaakt.", "erased": "Regel gewist.", "wiped": "Logboek leeggemaakt (%1 regels gewist)."}, ACTS = {"mail_aangemaakt": "E-mail aangemaakt", "mail_gewijzigd": "E-mail opgeslagen", "mail_testmail": "Testmail naar jezelf verstuurd", "mail_html_export": "HTML-export gemaakt", "mail_doorgezet": "E-mail doorgezet (concept bij de dienst)", "mail_ingepland": "E-mail ingepland", "mail_doorzetten_mislukt": "Doorzetten van e-mail mislukt", "mail_verzonden": "E-mail verzonden (gemeld door de dienst)", "mail_verwijderd": "E-mail verwijderd", "mail_gekoppeld": "E-mail aan campagne gekoppeld", "mail_koppeling_gewijzigd": "E-mailkoppeling aangepast", "mail_cijfers": "Cijfers van e-mail bijgewerkt", "social_aangemaakt": "Social post aangemaakt", "social_gewijzigd": "Social post opgeslagen", "social_verwijderd": "Social post verwijderd", "social_in_agenda": "Social post in de agenda gezet (zelf plaatsen)", "social_doorgezet": "Social post doorgezet (concept in de tool)", "social_ingepland": "Social post ingepland in de tool", "social_doorzetten_mislukt": "Doorzetten van social post mislukt", "social_ingetrokken": "Social post ingetrokken", "social_geplaatst": "Social post als geplaatst gemarkeerd", "social_terug": "Social post teruggezet", "social_status": "Status van social post bijgewerkt", "social_gekoppeld": "Social post aan campagne gekoppeld", "social_koppeling_gewijzigd": "Social-koppeling aangepast", "social_cijfers": "Cijfers van social post bijgewerkt", "campagne_aangemaakt": "Campagne aangemaakt", "campagne_gewijzigd": "Campagne aangepast", "campagne_goedgekeurd": "Campagne goedgekeurd", "campagne_afgewezen": "Campagne afgewezen", "campagne_verwijderd": "Campagne verwijderd", "campagne_deelnemer": "Deelnemer aan campagne toegevoegd", "handmatig": "Activiteit", "verwijderd": "Handmatige activiteit verwijderd", "log_geleegd": "Logboek leeggemaakt"}, MST = {"concept": "Concept", "doorgezet": "Doorgezet (concept bij de dienst)", "ingepland": "Ingepland", "verzonden": "Verzonden"}, PST = {"concept": "Concept", "ingepland": "Ingepland", "doorgezet": "Doorgezet (concept in de tool)", "geplaatst": "Geplaatst", "ingetrokken": "Ingetrokken"}, CST = {"wacht_op_goedkeuring": "Wacht op goedkeuring", "goedgekeurd": "Goedgekeurd", "afgewezen": "Afgewezen"}, SOORT = {"mail": "E-mail", "social": "Social media", "advertentie": "Advertentie", "persbericht": "Persbericht", "overig": "Overig"};
 const $ = id => document.getElementById(id);
 function esc(s) { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
 function fmt(s, ...a) { return String(s).replace(/%(\d)/g, (m, i) => String(a[i - 1] ?? '')); }
@@ -155,6 +159,7 @@ async function laden() {
   if (!r.ok) { melding(r.data.error || UI.error, 'fout'); return; }
   data = r.data;
   tekenTegels(); tekenCampagnes(); vulKeuzes();
+  $('cl-wis').style.display = (data.ik || {}).vasteIt ? '' : 'none';
   if (open !== null) tekenDetail();
 }
 function tekenTegels() {
@@ -295,7 +300,10 @@ function logRij(r) {
   const wie = r.door ? esc(r.door) : '';
   const kan = (r.campagneId ? esc(campNaam(r.campagneId) || '…') : `<span class="cl-meta">—</span>`);
   const det = logDetails(r);
-  const wis = handmatig && (r.doorSlug === (data.ik || {}).slug || (data.ik || {}).admin) ? `<button class="cl-link" onclick="activiteitWissen('${esc(r.id)}')">${esc(UI.delete)}</button>` : '';
+  const knoppen = [];
+  if (handmatig && (r.doorSlug === (data.ik || {}).slug || (data.ik || {}).admin)) knoppen.push(`<button class="cl-link" onclick="activiteitWissen('${esc(r.id)}')">${esc(UI.delete)}</button>`);
+  if ((data.ik || {}).vasteIt) knoppen.push(`<button class="cl-link" title="${esc(UI.erase_title)}" onclick="logRegelWissen('${esc(r.id)}')">🗑 ${esc(UI.erase)}</button>`);
+  const wis = knoppen.join('<br>');
   const datum = handmatig && (r.extra || {}).datum ? ` <span class="cl-meta">${esc(fmtDatum(r.extra.datum))}</span>` : '';
   return `<tr><td class="cl-num">${esc(fmtTijd(r.t))}</td><td>${wie}</td><td>${kan}</td>
     <td><strong>${esc(label)}</strong>${datum}${r.naam ? ': ' + esc(r.naam) : ''}${r.tekst ? `<div>${esc(r.tekst)}</div>` : ''}${det ? `<div class="cl-meta">${esc(det)}</div>` : ''}</td><td>${wis}</td></tr>`;
@@ -335,6 +343,20 @@ async function activiteitWissen(id) {
   const r = await verstuur('activiteit_verwijderen', { id });
   if (!r.ok) { melding(r.data.error || UI.error, 'fout'); return; }
   await laden(); logLaden(true);
+}
+
+// Alleen vaste IT: een regel definitief uit het logboek halen (zonder spoor) of het hele logboek leegmaken (er blijft één regel achter die dat vastlegt). Onder een bestandsslot, zodat een gelijktijdig toegevoegde regel niet verloren gaat.
+async function logRegelWissen(id) {
+  if (!confirm(UI.confirm_erase)) return;
+  const r = await verstuur('logregel_verwijderen', { id });
+  if (!r.ok) { melding(r.data.error || UI.error, 'fout'); return; }
+  melding(UI.erased, 'ok'); await laden(); logLaden(true);
+}
+async function logLeegmaken() {
+  if (!confirm(fmt(UI.confirm_wipe, getal((data.totalen || {}).logRegels)))) return;
+  const r = await verstuur('log_wissen', {});
+  if (!r.ok) { melding(r.data.error || UI.error, 'fout'); return; }
+  melding(fmt(UI.wiped, getal(r.data.gewist)), 'ok'); await laden(); logLaden(true);
 }
 
 (async () => {

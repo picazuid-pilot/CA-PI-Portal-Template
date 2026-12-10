@@ -142,3 +142,55 @@ function campagne_online_alle() {
     }
     return $uit;
 }
+
+/**
+ * Permanent IT only: remove one entry from the log for good (no trace) or clear the whole log (one entry stays behind to record that). Done under a file lock so an entry added at the same time is not lost.
+ * Verwijdert de regels met een id uit $weg (id => true) uit het bestand van één jaar. Geeft het aantal verwijderde regels terug.
+ */
+function campagnelog_wis_ids($jaar, $weg) {
+    $fh = @fopen(campagnelog_pad($jaar), 'c+');
+    if (!$fh) return 0;
+    $n = 0;
+    if (flock($fh, LOCK_EX)) {
+        $houd = [];
+        foreach (explode("\n", (string)stream_get_contents($fh)) as $regel) {
+            if (trim($regel) === '') continue;
+            $r = json_decode($regel, true);
+            if (is_array($r) && isset($r['id']) && isset($weg[(string)$r['id']])) { $n++; continue; }
+            $houd[] = $regel;
+        }
+        if ($n > 0) { ftruncate($fh, 0); rewind($fh); fwrite($fh, $houd ? implode("\n", $houd) . "\n" : ''); fflush($fh); }
+        flock($fh, LOCK_UN);
+    }
+    fclose($fh);
+    return $n;
+}
+
+/** Eén regel definitief wissen. Een handmatige activiteit gaat samen met zijn 'verwijderd'-regel (en andersom). Geeft het aantal gewiste regels terug (0 = niet gevonden). */
+function campagnelog_regel_wissen($id) {
+    $id = preg_replace('/[^a-f0-9]/', '', (string)$id);
+    if ($id === '') return 0;
+    $alle = []; $doel = null;
+    foreach (campagnelog_jaren() as $jaar) foreach (campagnelog_alle($jaar) as $r) { $alle[] = $r; if (($r['id'] ?? '') === $id) $doel = $r; }
+    if (!$doel) return 0;
+    $grafsteen = function ($r) { return ($r['actie'] ?? '') === 'verwijderd' && ($r['bron'] ?? '') === 'handmatig'; };
+    $weg = [$id => true];
+    if ($grafsteen($doel) && !empty($doel['extra']['id'])) $weg[(string)$doel['extra']['id']] = true;
+    foreach ($alle as $r) if ($grafsteen($r) && (string)($r['extra']['id'] ?? '') === $id) $weg[(string)$r['id']] = true;
+    $n = 0;
+    foreach (campagnelog_jaren() as $jaar) $n += campagnelog_wis_ids($jaar, $weg);
+    return $n;
+}
+
+/** Het hele logboek leegmaken. Er blijft één regel achter die vastlegt wie het wanneer deed. Geeft het aantal gewiste (zichtbare) regels terug. */
+function campagnelog_leegmaken() {
+    $zichtbaar = count(campagnelog_lees([], 0, 1000000)[0]);
+    foreach (campagnelog_jaren() as $jaar) {
+        $fh = @fopen(campagnelog_pad($jaar), 'c+');
+        if (!$fh) continue;
+        if (flock($fh, LOCK_EX)) { ftruncate($fh, 0); fflush($fh); flock($fh, LOCK_UN); }
+        fclose($fh);
+    }
+    campagne_log('campagne', 'log_geleegd', ['tekst' => sprintf('%d entries erased', $zichtbaar), 'extra' => ['gewist' => $zichtbaar]]);
+    return $zichtbaar;
+}
