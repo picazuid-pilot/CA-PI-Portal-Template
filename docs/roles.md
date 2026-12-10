@@ -84,7 +84,7 @@ This same content is shown inside the portal itself, under **Members → Committ
 - Manages the committee's social media channels, upholding the Traditions and protecting anonymity
 - Follows the "Right Here, Right Now" guidelines (digital communication tools for PI committees)
 - Approves or rejects **online**/social-media campaigns and campaign ideas, and is responsible for carrying them out (in this portal: PI Locations → Campaigns/Campaign Ideas, "Online" section)
-- Builds email campaigns and plans social posts in this portal (PI Locations → Campaigns → *Email campaigns* → *Build email* and *Social posts* → *Social planner*) and keeps the campaign statistics and activity log (Campaigns → Online → *Campaign statistics*), together with the chair and IT; the PI Media Coordinator has no access to these tools
+- Builds email campaigns and plans social posts in this portal (PI Locations → Campaigns → *Email campaigns* → *Build email* and *Social posts* → *Social planner*) and keeps the campaign statistics and activity log (Campaigns → the button row at the top → *Campaign statistics*), together with the chair and IT; the PI Media Coordinator has no access to these tools
 - Familiarises themselves with PI guidelines and C.A.'s 12 Traditions
 
 ### Group PI Liaison (`liaison`)

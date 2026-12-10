@@ -99,9 +99,10 @@ function campagnelog_lees($f, $offset = 0, $limit = 50) {
 
 /** Aantal regels en laatste tijdstip per campagne ('' = zonder campagne), plus het aantal regels van de laatste 30 dagen. */
 function campagnelog_samenvatting() {
-    $per = []; $dertig = 0; $grens = (time() - 30 * 86400) * 1000; $verborgen = []; $alle = [];
+    $per = []; $dertig = 0; $grens = (time() - 30 * 86400) * 1000; $verborgen = []; $alle = []; $verwijderd = [];
     foreach (campagnelog_jaren() as $jaar) foreach (campagnelog_alle($jaar) as $r) {
         if (($r['actie'] ?? '') === 'verwijderd' && ($r['bron'] ?? '') === 'handmatig') $verborgen[(string)($r['extra']['id'] ?? '')] = true;
+        if (($r['actie'] ?? '') === 'campagne_verwijderd' && ($r['campagneId'] ?? '') !== '') $verwijderd[(string)$r['campagneId']] = (string)($r['naam'] ?? '');   // Een verwijderde campagne blijft in de statistieken herkenbaar aan zijn naam (uit de logregel).
         $alle[] = $r;
     }
     foreach ($alle as $r) {
@@ -111,7 +112,26 @@ function campagnelog_samenvatting() {
         $per[$c]['laatste'] = max($per[$c]['laatste'] ?? 0, (int)$r['t']);
         if ($r['t'] >= $grens) $dertig++;
     }
-    return ['per' => $per, 'dertig' => $dertig];
+    return ['per' => $per, 'dertig' => $dertig, 'verwijderd' => $verwijderd];
+}
+
+/**
+ * Haalt de koppeling van mails en social posts met een campagne los (voor het verwijderen van die campagne).
+ * De mails en posts zelf blijven bestaan. Geeft het aantal losgemaakte items terug.
+ */
+function campagne_ontkoppelen($id) {   // Mails en social posts blijven bestaan; alleen de koppeling met de campagne verdwijnt.
+    $id = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)$id);
+    $n = ['mails' => 0, 'posts' => 0];
+    if ($id === '') return $n;
+    foreach (['mails' => DATA_DIR . '/mailcampagnes', 'posts' => DATA_DIR . '/socialposts'] as $soort => $dir) {
+        foreach (glob($dir . '/*.json') ?: [] as $f) {
+            $x = read_json($f, null);
+            if (!is_array($x) || ($x['campagneId'] ?? null) !== $id) continue;
+            $x['campagneId'] = null;
+            if (write_json($f, $x) !== false) $n[$soort]++;
+        }
+    }
+    return $n;
 }
 
 function campagne_online_alle() {

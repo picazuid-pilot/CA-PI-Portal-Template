@@ -207,7 +207,7 @@ const ROLES = [
 // define('MAILCHIMP_API_KEY', '...-us21');
 // define('BREVO_API_KEY', '...');
 
-// ---- Social planner (Campagnes → Online → Social plannen) ------------------
+// ---- Social planner (Campagnes → Social posts → Social plannen) ------------------
 // Welke tool de posts plaatst: 'handmatig' (standaard; geen koppeling, je
 // plaatst zelf en de planner houdt het plan en de agenda bij), 'brightbean'
 // (BrightBean) of 'postiz'. IT kiest dit ook in de planner

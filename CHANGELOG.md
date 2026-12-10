@@ -4,9 +4,15 @@ Highlights of the PI Work Portal template, newest first. Everything below is in 
 
 ## December 2026
 
+### 🗑 Delete campaigns, "Other online campaigns" and a button row on the Campaigns tab
+
+- **Delete campaigns:** every campaign now has a 🗑 button. Allowed: IT, the chair, the coordinator who approves that type (Media Coordinator for physical, Social Media Coordinator for online) and the creator as long as the campaign has not been approved. The participants and attachments of the campaign are deleted with it; emails and social posts linked to it stay, but lose the link. Deleting an online campaign is recorded in the activity log, and the campaign stays recognisable there and in the campaign filter as "name (deleted)".
+- **"Campaigns — Online" is now "Other online campaigns":** for online advertising (with budget and planning) and other online actions, because emails and social posts already have their own overview. A new online campaign starts with the channel "Online ad", with a list of suggestions (free text still works).
+- **Button row on the Campaigns tab,** in the same place as the search bar in the customer directory: *📊 Campaign statistics* (moved here from the Online header) and the new *📷 Photo Anonymizer*, which opens the browser-based tool in a new tab (address can be changed with `FOTO_ANONYMIZER_URL` in `district.php`). New buttons for this tab go in this row, side by side.
+
 ### 📊 Campaign statistics and activity log (online campaigns)
 
-New page **Campaigns → Online → 📊 Campaign statistics** for the chair, IT and the PI Social Media Coordinator.
+New page **Campaigns → 📊 Campaign statistics** for the chair, IT and the PI Social Media Coordinator.
 
 - **Activity log, like the activities per PI Location:** everything that happens with online campaigns is recorded with who did it, when, and for which campaign: building, saving, exporting, test-sending, pushing, scheduling and sending emails; creating, scheduling, pushing, withdrawing and deleting social posts; creating, editing, approving and rejecting online campaigns; connection changes. Saving the same item again within ten minutes is merged into one line. The log is stored in `data/campagnelog/<year>.jsonl` (append only; no API keys and no participant names in it).
 - **Manual activities:** add things that happened outside the portal, such as a post someone placed themselves or a press release. The author or IT can delete one; the deletion stays visible in the log.

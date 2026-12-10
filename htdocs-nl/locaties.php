@@ -4,6 +4,8 @@ if (empty($_SESSION['user_id'])) {
     header('Location: login.php');
     exit;
 }
+// Externe hulpmiddelen waar het tabblad Campagnes naar verwijst. Aanpassen kan in district.php met define('FOTO_ANONYMIZER_URL', 'https://…');
+$fotoAnonymizerUrl = defined('FOTO_ANONYMIZER_URL') && preg_match('#^https://#i', (string)FOTO_ANONYMIZER_URL) ? FOTO_ANONYMIZER_URL : 'https://picazuid-pilot.github.io/face-anonymizer/';
 ?>
 <!DOCTYPE html>
 <html lang="nl">
@@ -47,6 +49,14 @@ if (empty($_SESSION['user_id'])) {
       <?php endif; ?>
       <button class="primary" onclick="openNieuweLocatie()">+ Nieuwe locatie</button>
     </div>
+    <?php // Knoppenrij van het tabblad Campagnes: op dezelfde plek als de zoekbalk bij het Klantenbestand. Nieuwe knoppen komen hier, naast elkaar.
+?>
+    <div class="right" id="campagnes-tools" style="display:none; flex-basis:100%;">
+      <?php if (heeft_rol(['admin', 'voorzitter', 'social_media_coordinator'])): ?>
+      <a class="btn-primary" href="campagnestatistieken.php">📊 Campagne statistieken</a>
+      <?php endif; ?>
+      <a class="btn-primary" href="<?= htmlspecialchars($fotoAnonymizerUrl) ?>" target="_blank" rel="noopener noreferrer" title="Gezichten in foto's onherkenbaar maken voor flyers en social posts (draait volledig in je browser)">📷 Foto Anonymizer</a>
+    </div>
   </div>
 
   <!-- ===== Klantenbestand ===== -->
@@ -86,13 +96,10 @@ if (empty($_SESSION['user_id'])) {
     </table>
 
     <div class="toolbar" style="margin-top:26px; margin-bottom:0;">
-      <strong>Campagnes — Online</strong>
-      <span style="display:flex; gap:8px; flex-wrap:wrap;">
-        <?php if (heeft_rol(['admin', 'voorzitter', 'social_media_coordinator'])): ?><a class="btn-primary" href="campagnestatistieken.php">📊 Campagne statistieken</a><?php endif; ?>
-        <button class="primary" onclick="openNieuweCampagne('online')">+ Nieuwe campagne (online)</button>
-      </span>
+      <strong>Andere online campagnes</strong>
+      <button class="primary" onclick="openNieuweCampagne('online')">+ Nieuwe campagne (online)</button>
     </div>
-    <p style="color:var(--grey); font-size:12px; margin:4px 0 10px;">Social media, Laposta e.d. — goedkeuring door de Coördinator Social Media.</p>
+    <p style="color:var(--grey); font-size:12px; margin:4px 0 10px;">Online reclame (met budget en planning) en andere online acties om C.A. onder de aandacht te brengen — goedkeuring door de Coördinator Social Media. E-mails en social posts hebben hieronder hun eigen overzicht.</p>
     <table>
       <thead><tr><th>Campagne</th><th>Datum</th><th>Kanaal</th><th># deelnemers</th><th>Status</th></tr></thead>
       <tbody id="campagnes-body-online"><tr><td colspan="5">Laden…</td></tr></tbody>
@@ -334,7 +341,7 @@ if (empty($_SESSION['user_id'])) {
     <h2 id="c-kop">Nieuwe campagne</h2>
     <label>Naam</label><input id="c-naam" />
     <label>Datum</label><input id="c-datum" type="date" />
-    <label>Kanaal</label><input id="c-kanaal" value="Laposta" />
+    <label>Kanaal</label><input id="c-kanaal" value="Laposta" list="c-kanaal-lijst" /><datalist id="c-kanaal-lijst"></datalist>
     <label>Omschrijving</label><textarea id="c-omschrijving" rows="2"></textarea>
     <label>Bijlagen</label>
     <input type="file" id="c-bijlage-input" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.txt,.eml,.msg" style="display:none;" onchange="bijlageUploaden('c')" />
@@ -358,6 +365,8 @@ function toonView(v) {
   ['lijst','bulk','campagnes','targets','campagne_ideeen'].forEach(x => document.getElementById('view-' + x).style.display = x === v ? '' : 'none');
   // Zoeken, sorteren, duplicaten opruimen en + Nieuwe locatie horen alleen bij het Klantenbestand.
   document.getElementById('lijst-tools').style.display = v === 'lijst' ? '' : 'none';
+  // De knoppenrij (statistieken, Foto Anonymizer, …) hoort alleen bij Campagnes.
+  document.getElementById('campagnes-tools').style.display = v === 'campagnes' ? '' : 'none';
   if (v === 'campagnes') laadCampagnes();
   if (v === 'targets') laadTargets();
   if (v === 'campagne_ideeen') laadIdeeen();
@@ -711,6 +720,7 @@ async function laadCampagnes() {
       <td>
         <span class="badge ${statusBadge[c.status] || 'grijs'}">${statusLabel[c.status] || c.status}</span>
         <button class="secondary" onclick="openNieuweCampagne(${escapeHtml(JSON.stringify(c.type || 'fysiek'))}, ${escapeHtml(JSON.stringify(c))})" title="Bewerken / bijlagen toevoegen">✎</button>
+        ${c.magVerwijderen ? `<button class="secondary" onclick="campagneVerwijderen('${c.id}', ${escapeHtml(JSON.stringify(c.naam))})" title="Campagne verwijderen">🗑</button>` : ''}
         ${c.status === 'wacht_op_goedkeuring' && magGoedkeuren ? `
           <button class="secondary" onclick="campagneGoedkeuren('${c.id}')">✓ Goedkeuren</button>
           <button class="secondary" onclick="campagneAfwijzenOpenen('${c.id}')">✕ Afwijzen</button>
@@ -784,7 +794,9 @@ function openNieuweCampagne(type, bestaand) {
   document.getElementById('c-opslaan').textContent = bestaand ? 'Opslaan' : 'Aanmaken';
   document.getElementById('c-naam').value = bestaand ? bestaand.naam : '';
   document.getElementById('c-datum').value = bestaand ? (bestaand.datum || '') : new Date().toISOString().slice(0, 10);
-  document.getElementById('c-kanaal').value = bestaand ? (bestaand.kanaal || '') : (type === 'online' ? 'Social media' : 'Laposta');
+  document.getElementById('c-kanaal').value = bestaand ? (bestaand.kanaal || '') : (type === 'online' ? 'Online advertentie' : 'Laposta');
+  // Suggesties voor het kanaal van een online campagne (vrij invulbaar).
+  document.getElementById('c-kanaal-lijst').innerHTML = (type === 'online' ? ['Online advertentie', 'Google Ads', 'Facebook / Instagram-advertentie', 'Website / banner', 'Video / podcast', 'Overig online'] : []).map(t => '<option value="' + escapeHtml(t) + '">').join('');
   document.getElementById('c-omschrijving').value = bestaand ? (bestaand.omschrijving || '') : '';
   bijlageStart('c', bestaand ? bestaand.materialen : []);
   document.getElementById('modal-campagne').style.display = 'flex';
@@ -845,6 +857,13 @@ async function targetOpslaan() {
   if (!res.ok) { const d = await res.json(); alert(d.error || 'Opslaan mislukt.'); return; }
   sluitModal('modal-target');
   laadTargets();
+}
+
+async function campagneVerwijderen(id, naam) {
+  if (!confirm('Campagne "' + naam + '" verwijderen?\n\nDe deelnemers en bijlagen van deze campagne worden ook verwijderd. Gekoppelde e-mails en social posts blijven bestaan, maar horen dan niet meer bij een campagne.')) return;
+  const res = await fetch('api_locaties.php?action=campaign_delete&id=' + encodeURIComponent(id), { method: 'POST', credentials: 'same-origin' });
+  if (!res.ok) { const d = await res.json().catch(() => ({})); alert(d.error || 'Verwijderen mislukt.'); return; }
+  laadCampagnes();
 }
 
 async function targetVerwijderen(id) {

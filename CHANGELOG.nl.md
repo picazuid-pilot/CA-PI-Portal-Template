@@ -4,9 +4,15 @@ De belangrijkste updates van het PI Werkportaal-sjabloon, nieuwste bovenaan. All
 
 ## December 2026
 
+### 🗑 Campagnes verwijderen, "Andere online campagnes" en een knoppenrij bij Campagnes
+
+- **Campagnes verwijderen:** bij elke campagne staat nu een 🗑-knop. Mag: IT, de voorzitter, de coördinator die dat type goedkeurt (Media Coördinator bij fysiek, Coördinator Social Media bij online) en de maker zolang de campagne nog niet is goedgekeurd. De deelnemers en bijlagen van de campagne verdwijnen mee; e-mails en social posts die eraan gekoppeld waren blijven bestaan, maar zijn dan niet meer gekoppeld. Het verwijderen van een online campagne komt in het logboek, en de campagne blijft daar en in het campagnefilter herkenbaar als "naam (verwijderd)".
+- **"Campagnes — Online" heet nu "Andere online campagnes":** voor online reclame (met budget en planning) en andere online acties, omdat e-mails en social posts al hun eigen overzicht hebben. Een nieuwe online campagne begint met het kanaal "Online advertentie", met een lijst suggesties (zelf typen kan ook).
+- **Knoppenrij bij Campagnes,** op dezelfde plek als de zoekbalk bij het Klantenbestand: *📊 Campagne statistieken* (verhuisd uit de kop van Online) en de nieuwe *📷 Foto Anonymizer*, die de tool die in je browser draait in een nieuw tabblad opent (het adres is aan te passen met `FOTO_ANONYMIZER_URL` in `district.php`). Nieuwe knoppen voor dit tabblad komen in deze rij, naast elkaar.
+
 ### 📊 Campagne statistieken en logboek (online campagnes)
 
-Nieuwe pagina **Campagnes → Online → 📊 Campagne statistieken** voor de voorzitter, IT en de PI Coördinator Social Media.
+Nieuwe pagina **Campagnes → 📊 Campagne statistieken** voor de voorzitter, IT en de PI Coördinator Social Media.
 
 - **Logboek, zoals de activiteiten per PI Locatie:** alles wat er met online campagnes gebeurt wordt vastgelegd met wie het deed, wanneer en bij welke campagne: e-mails bouwen, opslaan, exporteren, testen, doorzetten, inplannen en verzenden; social posts aanmaken, inplannen, doorzetten, intrekken en verwijderen; online campagnes aanmaken, aanpassen, goedkeuren en afwijzen; wijzigingen aan de koppelingen. Hetzelfde onderdeel binnen tien minuten opnieuw opslaan wordt samengevoegd tot één regel. Het logboek staat in `data/campagnelog/<jaar>.jsonl` (alleen toevoegen; geen API-sleutels en geen namen van deelnemers).
 - **Handmatige activiteiten:** voeg dingen toe die buiten het portaal gebeurd zijn, zoals een bericht dat iemand zelf geplaatst heeft of een persbericht. De maker of IT kan een activiteit verwijderen; de verwijdering blijft zichtbaar in het logboek.

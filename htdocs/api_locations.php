@@ -62,6 +62,12 @@ function goedkeurRollenVoorType($type) {
     return $type === 'online' ? ['admin', 'social_media_coordinator'] : ['admin', 'media_coordinator'];
 }
 
+// Who may delete a campaign: IT, the chairperson, the approving coordinator for the type, and the creator as long as the campaign is not yet approved.
+function campagne_mag_verwijderen($c) {
+    if (heeft_rol(array_merge(['admin', 'chair'], goedkeurRollenVoorType($c['type'] ?? 'fysiek')))) return true;
+    return ($c['createdBy'] ?? '') === current_user_slug() && ($c['status'] ?? '') !== 'goedgekeurd';
+}
+
 // A small helper: MapTiler's &country= filter, only appended when
 // GEOCODING_COUNTRY_CODE is actually set in district.php — leave that
 // setting blank to search worldwide instead of restricting to one country.
@@ -437,7 +443,7 @@ switch ($action) {
         $out = [];
         foreach (glob(DATA_DIR . '/campagnes/*.json') as $file) {
             $c = read_json($file, null);
-            if ($c) $out[] = $c;
+            if ($c) { $c['magVerwijderen'] = campagne_mag_verwijderen($c); $out[] = $c; }
         }
         usort($out, fn($a, $b) => strcmp($b['datum'] ?? '', $a['datum'] ?? ''));
         respond(['campagnes' => $out]);
@@ -500,6 +506,22 @@ switch ($action) {
         write_json(campagne_path($id), $campagne);
         if (($campagne['type'] ?? '') === 'online') campagne_log('campagne', 'campagne_gewijzigd', ['campagneId' => $id, 'itemId' => $id, 'naam' => $campagne['naam']], 600);
         respond(['campagne' => $campagne]);
+        break;
+    }
+
+    case 'campaign_delete': {
+        $id = $_GET['id'] ?? '';
+        $campagne = read_json(campagne_path($id), null);
+        if (!$campagne) respond(['error' => 'Campaign not found.'], 404);
+        if (!campagne_mag_verwijderen($campagne)) respond(['error' => 'You are not permitted to do this.'], 403);
+        materialen_verwijder($campagne['materialen'] ?? []);
+        $ontkoppeld = ['mails' => 0, 'posts' => 0];
+        $online = ($campagne['type'] ?? '') === 'online';
+        if ($online) $ontkoppeld = campagne_ontkoppelen($id);
+        $pad = campagne_path($id);
+        if (file_exists($pad)) unlink($pad);
+        if ($online) campagne_log('campagne', 'campagne_verwijderd', ['campagneId' => $id, 'itemId' => $id, 'naam' => $campagne['naam'] ?? '', 'extra' => ['mails' => $ontkoppeld['mails'], 'posts' => $ontkoppeld['posts']]]);
+        respond(['deleted' => true]);
         break;
     }
 

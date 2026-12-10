@@ -62,6 +62,12 @@ function goedkeurRollenVoorType($type) {
     return $type === 'online' ? ['admin', 'social_media_coordinator'] : ['admin', 'media_coordinator'];
 }
 
+// Wie een campagne mag verwijderen: IT, de voorzitter, de goedkeurende coördinator van het type, en de maker zolang de campagne nog niet is goedgekeurd.
+function campagne_mag_verwijderen($c) {
+    if (heeft_rol(array_merge(['admin', 'voorzitter'], goedkeurRollenVoorType($c['type'] ?? 'fysiek')))) return true;
+    return ($c['createdBy'] ?? '') === current_user_slug() && ($c['status'] ?? '') !== 'goedgekeurd';
+}
+
 // Bepaalt de statuskleur o.b.v. de meest recente activiteit-datum.
 // Hoe langer geleden, hoe "alarmerender" de kleur — van donkergroen (net gedaan)
 // via het geel/oranje-midden naar donkerrood (al een jaar niets), en grijs voor
@@ -428,7 +434,7 @@ switch ($action) {
         $out = [];
         foreach (glob(DATA_DIR . '/campagnes/*.json') as $file) {
             $c = read_json($file, null);
-            if ($c) $out[] = $c;
+            if ($c) { $c['magVerwijderen'] = campagne_mag_verwijderen($c); $out[] = $c; }
         }
         usort($out, fn($a, $b) => strcmp($b['datum'] ?? '', $a['datum'] ?? ''));
         respond(['campagnes' => $out]);
@@ -491,6 +497,22 @@ switch ($action) {
         write_json(campagne_path($id), $campagne);
         if (($campagne['type'] ?? '') === 'online') campagne_log('campagne', 'campagne_gewijzigd', ['campagneId' => $id, 'itemId' => $id, 'naam' => $campagne['naam']], 600);
         respond(['campagne' => $campagne]);
+        break;
+    }
+
+    case 'campaign_delete': {
+        $id = $_GET['id'] ?? '';
+        $campagne = read_json(campagne_path($id), null);
+        if (!$campagne) respond(['error' => 'Campagne niet gevonden.'], 404);
+        if (!campagne_mag_verwijderen($campagne)) respond(['error' => 'Geen toestemming.'], 403);
+        materialen_verwijder($campagne['materialen'] ?? []);
+        $ontkoppeld = ['mails' => 0, 'posts' => 0];
+        $online = ($campagne['type'] ?? '') === 'online';
+        if ($online) $ontkoppeld = campagne_ontkoppelen($id);
+        $pad = campagne_path($id);
+        if (file_exists($pad)) unlink($pad);
+        if ($online) campagne_log('campagne', 'campagne_verwijderd', ['campagneId' => $id, 'itemId' => $id, 'naam' => $campagne['naam'] ?? '', 'extra' => ['mails' => $ontkoppeld['mails'], 'posts' => $ontkoppeld['posts']]]);
+        respond(['deleted' => true]);
         break;
     }
 

@@ -74,7 +74,7 @@ switch ($action) {
         foreach ($allePosts as $x) { $tp++; if (in_array($x['status'], ['ingepland', 'geplaatst'], true)) $tpp++; }
         $lijst = array_values($rij);
         usort($lijst, function ($a, $b) { return strcmp($b['datum'], $a['datum']) ?: strcmp($a['naam'], $b['naam']); });
-        respond(['ik' => ['slug' => current_user_slug(), 'admin' => heeft_rol(['admin'])], 'campagnes' => $lijst, 'zonder' => $zonder,
+        respond(['ik' => ['slug' => current_user_slug(), 'admin' => heeft_rol(['admin'])], 'campagnes' => $lijst, 'zonder' => $zonder, 'verwijderd' => (object)array_diff_key($samen['verwijderd'], $rij),
             'totalen' => ['campagnes' => count($rij), 'uitgevoerd' => $uitgevoerd, 'mails' => $tm, 'mailsPlan' => $tmp, 'posts' => $tp, 'postsPlan' => $tpp, 'acties30' => $samen['dertig']]]);
         break;
     }
