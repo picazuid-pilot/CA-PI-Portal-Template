@@ -920,9 +920,35 @@ async function laadKleuren() {
   kleurenData = data.kleuren;
 }
 
-const typeLabel = { socialpost: 'Social post', mailcampagne: 'E-mailcampagne', reservering: 'Reservering', voorlichting: 'Voorlichting', evenement: 'Evenement', district_vergadering: 'District-vergadering', area_vergadering: 'Area-vergadering', overig: 'Overig' };
+const typeLabel = { maandtarget: 'Maandtarget', socialpost: 'Social post', mailcampagne: 'E-mailcampagne', reservering: 'Reservering', voorlichting: 'Voorlichting', evenement: 'Evenement', district_vergadering: 'District-vergadering', area_vergadering: 'Area-vergadering', overig: 'Overig' };
 const typeKleurSleutel = { voorlichting: 'voorlichting_event', district_vergadering: 'district_vergadering', area_vergadering: 'area_vergadering' };
-function kleurVoorItem(item) { if (item.type === 'reservering') return '#7a5cc7'; if (item.type === 'mailcampagne') return '#d9822b'; if (item.type === 'socialpost') return '#0f8b8d'; return kleurenData[typeKleurSleutel[item.type]] || '#9aa3a0'; }
+function kleurVoorItem(item) { if (item.type === 'maandtarget') return '#a8326a'; if (item.type === 'reservering') return '#7a5cc7'; if (item.type === 'mailcampagne') return '#d9822b'; if (item.type === 'socialpost') return '#0f8b8d'; return kleurenData[typeKleurSleutel[item.type]] || '#9aa3a0'; }
+
+// Doorlopende punten (maandtargets): datum t/m datumTot. In de kalender staan ze als balk door alle dagen van de periode, in de lijst en het dagdetail als een punt met de hele periode.
+function itemsOpDatum(datumStr) {
+  return agendaData.filter(i => typeof i?.datum === 'string' && (i.datum === datumStr || (typeof i.datumTot === 'string' && i.datum <= datumStr && datumStr <= i.datumTot)));
+}
+function bereikRegel(item, metJaar) {
+  return formatDatum(item.datum, { month: 'short' }) + ' t/m ' + formatDatum(item.datumTot, { month: 'short', year: !!metJaar });
+}
+function periodeRegel(item) {
+  return (item.type === 'maandtarget' ? 'Hele maand · ' : '') + bereikRegel(item, true);
+}
+function bijlagenRegel(item) {
+  const n = Number(item.bijlagenAantal) || 0;
+  return n ? ' · 📎 ' + n + ' ' + (n === 1 ? 'bijlage' : 'bijlagen') : '';
+}
+function agendaTekstHtml(item, open) {
+  if (!item.tekst) return '';
+  return `<details${open ? ' open' : ''} style="margin-top:4px;"><summary style="cursor:pointer; font-size:12.5px; color:var(--primary);">Opdracht lezen</summary><div style="white-space:pre-line; font-size:12.5px; margin-top:4px; overflow-wrap:anywhere;">${escapeHtml(item.tekst)}</div></details>`;
+}
+// Balk door de dagen van een doorlopend punt: de naam staat op de eerste dag en bovenaan elke week (maandag).
+function kalenderBalk(item, datumStr, kolom) {
+  const kleur = kleurVoorItem(item);
+  const eerste = datumStr === item.datum, laatste = datumStr === item.datumTot;
+  const naam = eerste || kolom === 0 ? escapeHtml(item.titel || '') : '&nbsp;';
+  return `<div title="${escapeHtml(item.titel || '')}" style="font-size:9.5px; line-height:14px; height:14px; margin:2px ${laatste ? 2 : -4}px 0 ${eerste ? 2 : -4}px; padding:0 4px; background:${kleur}; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border-radius:${eerste ? 3 : 0}px ${laatste ? 3 : 0}px ${laatste ? 3 : 0}px ${eerste ? 3 : 0}px;">${naam}</div>`;
+}
 
 async function laadAgenda() {
   if (!Object.keys(kleurenData).length) await laadKleuren();
@@ -949,15 +975,16 @@ function renderAgendaLijst() {
         <span class="badge" style="background:${kleur}22; color:${kleur};">${typeLabel[item.type] || item.type || 'Overig'}</span>
         <strong style="margin-left:6px;">${escapeHtml(item.titel || '(geen titel)')}</strong><br>
         <span style="font-size:12.5px; color:var(--grey);">
-          ${item.datum ? formatDatum(item.datum, { weekday: 'short', month: 'short', year: true }) : '(geen datum)'}
+          ${item.datum ? (item.datumTot ? periodeRegel(item) : formatDatum(item.datum, { weekday: 'short', month: 'short', year: true })) : '(geen datum)'}
           ${item.tijd ? ' om ' + formatTijd(item.tijd) : ''}
           ${item.locatie ? ' — ' + escapeHtml(item.locatie) : ''}
         </span><br>
-        ${item.omschrijving ? `<span style="font-size:12.5px;">${escapeHtml(item.omschrijving)}</span><br>` : ''}
+        ${item.omschrijving ? `<span style="font-size:12.5px;">${escapeHtml(item.omschrijving)}${bijlagenRegel(item)}</span><br>` : ''}
+        ${agendaTekstHtml(item, false)}
         ${betrokkenen.length ? `<span style="font-size:12px; color:var(--grey);">Met: ${betrokkenen.map(b => escapeHtml(b.naam || b)).join(', ')}</span>` : ''}
       </div>
       <div style="white-space:nowrap;">
-        ${item.alleenLezen ? (item.type === 'socialpost' ? `<a class="secondary" style="padding:6px 12px; border-radius:6px; text-decoration:none;" href="social.php?id=${encodeURIComponent(item.socialId)}">Openen</a>` : item.type === 'mailcampagne' ? `<a class="secondary" style="padding:6px 12px; border-radius:6px; text-decoration:none;" href="mailbouwer.php?id=${encodeURIComponent(item.mailId)}">Openen</a>` : `<button class="secondary" onclick="toonView('reserveren')">Beheren</button>`) : `${!item.voorlichtingId ? `<button class="secondary" onclick="openAgendaForm(${escapeHtml(JSON.stringify(item))})">Bewerken</button> ` : ''}
+        ${item.alleenLezen ? (item.type === 'socialpost' ? `<a class="secondary" style="padding:6px 12px; border-radius:6px; text-decoration:none;" href="social.php?id=${encodeURIComponent(item.socialId)}">Openen</a>` : item.type === 'mailcampagne' ? `<a class="secondary" style="padding:6px 12px; border-radius:6px; text-decoration:none;" href="mailbouwer.php?id=${encodeURIComponent(item.mailId)}">Openen</a>` : item.type === 'maandtarget' ? `<a class="secondary" style="padding:6px 12px; border-radius:6px; text-decoration:none;" href="locaties.php?tab=targets">Openen</a>` : `<button class="secondary" onclick="toonView('reserveren')">Beheren</button>`) : `${!item.voorlichtingId ? `<button class="secondary" onclick="openAgendaForm(${escapeHtml(JSON.stringify(item))})">Bewerken</button> ` : ''}
         <button class="secondary" onclick="agendaVerwijderen('${item.id}')">✕</button>`}
       </div>
     </div>`;
@@ -992,8 +1019,9 @@ function renderKalender() {
     // (geldige) datum negeren we, in plaats van de hele kalender te laten
     // crashen op één kapot/ouder agendapunt.
     const geldigeItems = agendaData.filter(item => typeof item?.datum === 'string' && item.datum.length >= 10);
+    const bereikItems = geldigeItems.filter(item => typeof item.datumTot === 'string' && item.datumTot >= item.datum);
     const perDag = {};
-    geldigeItems.forEach(item => { (perDag[item.datum] = perDag[item.datum] || []).push(item); });
+    geldigeItems.filter(item => !bereikItems.includes(item)).forEach(item => { (perDag[item.datum] = perDag[item.datum] || []).push(item); });
 
     const eersteVanMaand = new Date(jaar, maand, 1);
     const startWeekdag = (eersteVanMaand.getDay() + 6) % 7; // 0 = maandag
@@ -1012,9 +1040,12 @@ function renderKalender() {
       if (dagNr < 1 || dagNr > dagenInMaand) { html += '<div style="background:#fafbfa; min-height:76px;"></div>'; continue; }
       const datumStr = `${jaar}-${String(maand + 1).padStart(2, '0')}-${String(dagNr).padStart(2, '0')}`;
       const items = perDag[datumStr] || [];
+      const lopend = bereikItems.filter(b => b.datum <= datumStr && datumStr <= b.datumTot);
+      const klikbaar = items.length > 0 || lopend.length > 0;
       const isVandaag = datumStr === vandaagStr;
-      html += `<div style="background:#fff; min-height:76px; min-width:0; overflow:hidden; box-sizing:border-box; padding:4px; cursor:${items.length ? 'pointer' : 'default'};" ${items.length ? `onclick="toonDagDetail('${datumStr}')"` : ''}>
-        <div style="font-size:11.5px; ${isVandaag ? 'background:var(--primary); color:#fff; border-radius:50%; width:18px; height:18px; display:flex; align-items:center; justify-content:center;' : 'color:var(--grey);'}">${dagNr}</div>
+      html += `<div style="background:#fff; min-height:76px; min-width:0; overflow:hidden; box-sizing:border-box; padding:4px; cursor:${klikbaar ? 'pointer' : 'default'};" ${klikbaar ? `onclick="toonDagDetail('${datumStr}')"` : ''}>
+        <div style="font-size:11.5px; ${isVandaag ? 'background:var(--primary); color:#fff; border-radius:50%; width:18px; height:18px; display:flex; align-items:center; justify-content:center;' : 'color:var(--grey); height:18px; line-height:18px;'}">${dagNr}</div>
+        ${lopend.map(b => kalenderBalk(b, datumStr, i % 7)).join('')}
         ${items.slice(0, 3).map(item => `<div style="font-size:10px; background:${kleurVoorItem(item)}22; color:${kleurVoorItem(item)}; border-radius:3px; padding:1px 4px; margin-top:2px; width:100%; box-sizing:border-box; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(item.titel || '(geen titel)')}</div>`).join('')}
         ${items.length > 3 ? `<div style="font-size:9.5px; color:var(--grey); margin-top:2px;">+${items.length - 3} meer</div>` : ''}
       </div>`;
@@ -1024,10 +1055,11 @@ function renderKalender() {
 
     // Legenda: alleen types die in deze maand daadwerkelijk voorkomen
     const maandPrefix = `${jaar}-${String(maand + 1).padStart(2, '0')}`;
-    const itemsDezeMaand = geldigeItems.filter(i => i.datum.startsWith(maandPrefix)).sort((a, b) => (a.datum + (a.tijd || '')).localeCompare(b.datum + (b.tijd || '')));
+    const maandStart = `${maandPrefix}-01`, maandEind = `${maandPrefix}-${String(dagenInMaand).padStart(2, '0')}`;
+    const itemsDezeMaand = geldigeItems.filter(i => i.datum.startsWith(maandPrefix) || (typeof i.datumTot === 'string' && i.datum <= maandEind && i.datumTot >= maandStart)).sort((a, b) => (a.datum + (a.tijd || '')).localeCompare(b.datum + (b.tijd || '')));
     const gebruikteTypes = [...new Set(itemsDezeMaand.map(i => i.type))];
     document.getElementById('kalender-legenda').innerHTML = gebruikteTypes.map(t => `
-      <span style="display:flex; align-items:center; gap:4px;"><span style="width:10px; height:10px; border-radius:3px; background:${kleurenData[typeKleurSleutel[t]] || '#9aa3a0'}; display:inline-block;"></span>${typeLabel[t] || t}</span>
+      <span style="display:flex; align-items:center; gap:4px;"><span style="width:10px; height:10px; border-radius:3px; background:${kleurVoorItem({ type: t })}; display:inline-block;"></span>${typeLabel[t] || t}</span>
     `).join('') || '<span>Geen agendapunten deze maand.</span>';
 
     // Inhoudelijke strook: elk agendapunt van deze maand als los kaartje
@@ -1035,8 +1067,8 @@ function renderKalender() {
     document.getElementById('kalender-maand-strook').innerHTML = itemsDezeMaand.map(item => {
       const kleur = kleurVoorItem(item);
       return `
-      <div onclick="toonDagDetail('${item.datum}')" style="min-width:180px; max-width:220px; flex:0 0 auto; cursor:pointer; border:1px solid var(--border); border-top:3px solid ${kleur}; border-radius:8px; padding:8px 10px;">
-        <div style="font-size:11px; color:var(--grey);">${formatDatum(item.datum, { weekday: 'short', month: 'short' })}${item.tijd ? ' · ' + formatTijd(item.tijd) : ''}</div>
+      <div onclick="toonDagDetail('${item.datum < maandStart ? maandStart : item.datum}')" style="min-width:180px; max-width:220px; flex:0 0 auto; cursor:pointer; border:1px solid var(--border); border-top:3px solid ${kleur}; border-radius:8px; padding:8px 10px;">
+        <div style="font-size:11px; color:var(--grey);">${item.datumTot ? periodeRegel(item).replace(/ \d{4}$/, '') : formatDatum(item.datum, { weekday: 'short', month: 'short' })}${item.tijd ? ' · ' + formatTijd(item.tijd) : ''}</div>
         <div style="font-size:13px; font-weight:600; margin:2px 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(item.titel || '(geen titel)')}</div>
         <div style="font-size:11.5px; color:${kleur};">${typeLabel[item.type] || item.type || 'Overig'}</div>
         ${item.locatie ? `<div style="font-size:11.5px; color:var(--grey); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">📍 ${escapeHtml(item.locatie)}</div>` : ''}
@@ -1051,7 +1083,7 @@ function renderKalender() {
 }
 
 function toonDagDetail(datumStr) {
-  const items = agendaData.filter(i => i.datum === datumStr);
+  const items = itemsOpDatum(datumStr);
   document.getElementById('dd-titel').textContent = formatDatum(datumStr, { weekday: 'long', month: 'long', year: true });
   document.getElementById('dd-inhoud').innerHTML = items.map(item => {
     const kleur = kleurVoorItem(item);
@@ -1060,8 +1092,10 @@ function toonDagDetail(datumStr) {
     <div style="border-left:4px solid ${kleur}; padding:6px 0 6px 10px; margin-bottom:8px;">
       <span class="badge" style="background:${kleur}22; color:${kleur};">${typeLabel[item.type] || item.type || 'Overig'}</span>
       <strong style="margin-left:6px;">${escapeHtml(item.titel || '(geen titel)')}</strong><br>
-      <span style="font-size:12.5px; color:var(--grey);">${item.tijd ? 'om ' + formatTijd(item.tijd) : ''}${item.locatie ? ' — ' + escapeHtml(item.locatie) : ''}</span><br>
-      ${item.omschrijving ? `<span style="font-size:12.5px;">${escapeHtml(item.omschrijving)}</span><br>` : ''}
+      <span style="font-size:12.5px; color:var(--grey);">${item.datumTot ? periodeRegel(item) : (item.tijd ? 'om ' + formatTijd(item.tijd) : '')}${item.locatie ? ' — ' + escapeHtml(item.locatie) : ''}</span><br>
+      ${item.omschrijving ? `<span style="font-size:12.5px;">${escapeHtml(item.omschrijving)}${bijlagenRegel(item)}</span><br>` : ''}
+      ${agendaTekstHtml(item, true)}
+      ${item.type === 'maandtarget' ? `<a href="locaties.php?tab=targets" style="font-size:12.5px;">Openen op het tabblad Targets →</a><br>` : ''}
       ${betrokkenen.length ? `<span style="font-size:12px; color:var(--grey);">Met: ${betrokkenen.map(b => escapeHtml(b.naam || b)).join(', ')}</span>` : ''}
     </div>`;
   }).join('') || '<p style="color:var(--grey);">Geen agendapunten op deze dag.</p>';

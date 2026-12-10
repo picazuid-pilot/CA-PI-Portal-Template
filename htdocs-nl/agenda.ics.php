@@ -9,6 +9,7 @@
  * api_voorlichting.php?action=agenda_abonnement.
  */
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/lib_maandtargets.php';
 
 $token = (string)($_GET['token'] ?? '');
 $gebruikerId = null;
@@ -42,17 +43,21 @@ function ics_tekst($s) {
 // RFC 5545: regels langer dan 75 bytes worden gevouwen (vervolgregel begint met een spatie).
 function ics_regel($regel) {
     $uit = '';
-    while (strlen($regel) > 75) {
-        $stuk = substr($regel, 0, 75);
+    $max = 75;
+    while (strlen($regel) > $max) {
+        $stuk = substr($regel, 0, $max);
         // Niet midden in een UTF-8-teken knippen.
         while ($stuk !== '' && (ord($regel[strlen($stuk)]) & 0xC0) === 0x80) $stuk = substr($stuk, 0, -1);
         $uit .= $stuk . "\r\n ";
         $regel = substr($regel, strlen($stuk));
+        // Vervolgregels beginnen met een spatie; die telt mee in de 75 bytes.
+        $max = 74;
     }
     return $uit . $regel . "\r\n";
 }
 
 $typeLabels = [
+    'maandtarget' => 'Maandtarget',
     'voorlichting' => 'Voorlichting', 'evenement' => 'Evenement',
     'district_vergadering' => 'District-vergadering', 'area_vergadering' => 'Area-vergadering', 'overig' => 'Overig',
 ];
@@ -92,6 +97,24 @@ foreach (glob(DATA_DIR . '/agenda/*.json') as $file) {
     if (($a['locatie'] ?? '') !== '') $uit .= ics_regel('LOCATION:' . ics_tekst($a['locatie']));
     if (($a['omschrijving'] ?? '') !== '') $uit .= ics_regel('DESCRIPTION:' . ics_tekst($a['omschrijving']));
     $uit .= ics_regel('CATEGORIES:' . ics_tekst($typeLabels[$a['type'] ?? 'overig'] ?? 'Overig'));
+    $uit .= "END:VEVENT\r\n";
+}
+// Maandtargets: één meerdaags hele-dag-punt per target (eerste t/m laatste dag van de maand). DTEND is exclusief, dus de dag erna.
+// TRANSPARENT: een maandtarget markeert je agenda niet als bezet.
+foreach (maandtargets_agenda_items() as $mt) {
+    $van = DateTime::createFromFormat('Y-m-d', $mt['datum'], $utc);
+    $tot = DateTime::createFromFormat('Y-m-d', $mt['datumTot'], $utc);
+    if (!$van || !$tot || $tot < $van) continue;
+    $uit .= "BEGIN:VEVENT\r\n";
+    $uit .= ics_regel('UID:' . $mt['id'] . '@' . $host);
+    $uit .= 'DTSTAMP:' . $nu . "\r\n";
+    $uit .= 'DTSTART;VALUE=DATE:' . $van->format('Ymd') . "\r\n";
+    $uit .= 'DTEND;VALUE=DATE:' . $tot->modify('+1 day')->format('Ymd') . "\r\n";
+    $uit .= ics_regel('SUMMARY:' . ics_tekst($mt['titel']));
+    $beschrijving = $mt['omschrijving'] . ($mt['tekst'] !== '' ? "\n\n" . $mt['tekst'] : '') . "\n\n" . APP_URL . '/locaties.php?tab=targets';
+    $uit .= ics_regel('DESCRIPTION:' . ics_tekst($beschrijving));
+    $uit .= "TRANSP:TRANSPARENT\r\n";
+    $uit .= ics_regel('CATEGORIES:' . ics_tekst($typeLabels['maandtarget']));
     $uit .= "END:VEVENT\r\n";
 }
 $uit .= "END:VCALENDAR\r\n";

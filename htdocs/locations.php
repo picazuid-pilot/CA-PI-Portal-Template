@@ -144,6 +144,7 @@ $fotoAnonymizerUrl = defined('FOTO_ANONYMIZER_URL') && preg_match('#^https://#i'
 
   <!-- ===== Targets (institutions for media campaigns) ===== -->
   <div id="view-targets" class="card" style="display:none;">
+    <?php require __DIR__ . '/monthly_targets_block.php'; ?>
     <div class="toolbar" style="margin-bottom:0;">
       <strong>Targets — Physical</strong>
       <button class="primary" onclick="openTargetForm('fysiek')">+ Add target (physical)</button>
@@ -820,6 +821,7 @@ laadInstellingenLocations().then(laadLocaties);
 let targetsData = [];
 
 async function laadTargets() {
+  if (window.laadMaandTargets) window.laadMaandTargets();
   const res = await fetch('api_locations.php?action=target_list', { cache: 'no-store' });
   const data = await res.json();
   targetsData = data.targets;

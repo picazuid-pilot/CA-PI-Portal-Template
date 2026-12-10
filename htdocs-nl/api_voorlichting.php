@@ -3,6 +3,7 @@ require __DIR__ . '/config.php';
 require_once __DIR__ . '/lib_reserveringen.php';
 require_once __DIR__ . '/lib_mail.php';
 require_once __DIR__ . '/lib_social.php';
+require_once __DIR__ . '/lib_maandtargets.php';
 header('Content-Type: application/json; charset=utf-8');
 
 $action = $_GET['action'] ?? '';
@@ -423,6 +424,8 @@ switch ($action) {
                 'createdBy' => $sp['createdByNaam'] ?? '', 'createdAt' => $sp['createdAt'] ?? 0,
             ];
         }
+        // Maandelijkse targets staan als alleen-lezen punt voor de hele maand in de agenda (plaatsen en wijzigen doet de voorzitter op het tabblad Targets).
+        foreach (maandtargets_agenda_items() as $mt) $out[] = $mt;
         usort($out, fn($a, $b) => strcmp(($a['datum'] ?? '') . ($a['tijd'] ?? ''), ($b['datum'] ?? '') . ($b['tijd'] ?? '')));
         respond(['agenda' => $out]);
         break;
