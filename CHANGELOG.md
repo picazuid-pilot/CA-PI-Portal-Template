@@ -4,6 +4,18 @@ Highlights of the PI Work Portal template, newest first. Everything below is in 
 
 ## December 2026
 
+### 🎨 Flyer editor in Campaigns
+
+New **🎨 Flyer editor** button in the button row on the Campaigns tab, open to every logged-in member (like the Photo Anonymizer button). A simple editor for making a flyer or a social media image quickly, without Photoshop or other heavy software.
+
+- **Build it:** text (Open Sans, the font of the C.A. brand guidelines, plus a few safe fonts), rectangles, circles, lines and your own pictures (upload, drag in from your computer or paste a screenshot with Ctrl+V). Move, resize and rotate with the mouse; arrow keys, align to the page, forward/backward, duplicate, undo/redo (Ctrl+Z / Ctrl+Y) and snapping guides (hold Alt to switch them off). A dashed safe-margin line (5 mm) shows where to keep text; it is never exported. It opens with an example flyer; *New flyer…* gives a blank sheet.
+- **C.A. logos by drag and drop:** the *Logos* tab shows the official logo range from the logo finder with filters for language, line colour and background. Click a logo or drag it onto the flyer; it is placed at full size (up to 3000 px wide) so it stays sharp in print.
+- **6th Tradition sentence by drag and drop:** the *6th Tradition* tab shows the sentence exactly as the CA Drukwerk Checker verifies it. Drag it onto the flyer or add it at the bottom. **Only Dutch and English are available:** those are the only languages for which the Checker has a verified sentence. Other languages can be added in `district.php` with `FLYER_TRADITIEZINNEN` once the wording is verified; the editor never translates the sentence itself.
+- **Export as PNG or PDF only:** A3, A4, A5, A6 and DL, portrait or landscape, at 300 dpi, plus 1080 × 1080 and 1080 × 1920 px for social media. The PNG carries its resolution; the PDF is one page at the exact paper size. After exporting, the editor points to the **CA Drukwerk Checker** (checks logo, sentence, anonymity and print-readiness) and the **Print-Ready-Maker** (adds bleed and converts for the printer). The editor itself exports without bleed or CMYK. Addresses can be changed with `DRUKWERK_CHECKER_URL` and `PRINT_READY_URL` in `district.php` (https only).
+- The work is saved automatically in your own browser, not on the server, and comes back on your next visit.
+- Built on [Konva](https://konvajs.org/) (MIT, hosted locally in `vendor/`, no external script). Canvix needs Node.js and a database and cannot run on this kind of hosting; this editor uses the same canvas library in a much lighter form.
+- New files: `flyer_editor.php`, `api_flyer_editor.php`, `flyer_sentences.php` and `vendor/konva.min.js`; `lib_mail.php` can now also import logos at full size.
+
 ### 🗑 Delete campaigns, "Other online campaigns" and a button row on the Campaigns tab
 
 - **Delete campaigns:** every campaign now has a 🗑 button. Allowed: IT, the chair, the coordinator who approves that type (Media Coordinator for physical, Social Media Coordinator for online) and the creator as long as the campaign has not been approved. The participants and attachments of the campaign are deleted with it; emails and social posts linked to it stay, but lose the link. Deleting an online campaign is recorded in the activity log, and the campaign stays recognisable there and in the campaign filter as "name (deleted)".

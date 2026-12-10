@@ -168,14 +168,15 @@ function mail_logo_basis() { return defined('MAIL_LOGO_BASE') ? MAIL_LOGO_BASE :
 function mail_logo_catalogus() { $l = include __DIR__ . '/lib_mail_logos.php'; return is_array($l) ? $l : []; }
 
 /**
- * Fetches a logo from the catalog, shrinks it (max. 800 px wide, aspect ratio unchanged) and stores it
+ * Fetches a logo from the catalog, shrinks it (by default max. 800 px wide; $max = 0 keeps the original size, up to 3000 px; aspect ratio unchanged) and stores it
  * under a fixed name (md5 of the file name) in mail_afbeeldingen/. Returns [src, error].
  */
-function mail_logo_importeren($naam) {
+function mail_logo_importeren($naam, $max = 800) {
     if (!in_array($naam, mail_logo_catalogus(), true)) return [null, 'This logo is not in the catalog.'];
     $dir = mail_afbeeldingen_dir();
     if (!is_dir($dir)) @mkdir($dir, 0775, true);
-    $bestandsnaam = md5($naam) . '.png';
+    $bestandsnaam = md5($naam) . ($max > 0 ? '' : '_vol') . '.png';
+    $breed = $max > 0 ? (int)$max : 3000;
     if (is_file($dir . '/' . $bestandsnaam)) return ['mail_afbeeldingen/' . $bestandsnaam, null];
     $url = mail_logo_basis() . rawurlencode($naam);
     $data = false;
@@ -194,12 +195,12 @@ function mail_logo_importeren($naam) {
         $im = @imagecreatefromstring($data);
         if ($im) {
             $w = imagesx($im); $h = imagesy($im);
-            if ($w > 800) {
-                $nh = (int)round($h * 800 / $w);
-                $nw = imagecreatetruecolor(800, $nh);
+            if ($w > $breed) {
+                $nh = (int)round($h * $breed / $w);
+                $nw = imagecreatetruecolor($breed, $nh);
                 imagealphablending($nw, false); imagesavealpha($nw, true);
                 imagefill($nw, 0, 0, imagecolorallocatealpha($nw, 0, 0, 0, 127));
-                imagecopyresampled($nw, $im, 0, 0, 0, 0, 800, $nh, $w, $h);
+                imagecopyresampled($nw, $im, 0, 0, 0, 0, $breed, $nh, $w, $h);
                 ob_start(); imagepng($nw, null, 8); $kleiner = ob_get_clean();
                 if ($kleiner) $data = $kleiner;
                 imagedestroy($nw);

@@ -4,6 +4,18 @@ De belangrijkste updates van het PI Werkportaal-sjabloon, nieuwste bovenaan. All
 
 ## December 2026
 
+### 🎨 Flyer-editor bij Campagnes
+
+Nieuwe knop **🎨 Flyer-editor** in de knoppenrij bij het tabblad Campagnes, voor elk ingelogd lid (net als de knop Foto Anonymizer). Een eenvoudige editor om snel een flyer of social-afbeelding te maken, zonder Photoshop of ander zwaar programma.
+
+- **Ontwerpen:** tekst (Open Sans, het lettertype uit de huisstijl van C.A., plus een paar veilige lettertypen), vierkanten, cirkels, lijnen en je eigen afbeeldingen (uploaden, vanaf je computer slepen of een schermafbeelding plakken met Ctrl+V). Verplaatsen, vergroten en draaien met de muis; pijltjestoetsen, uitlijnen op de pagina, naar voren/achteren, dupliceren, ongedaan maken/opnieuw (Ctrl+Z / Ctrl+Y) en magnetische hulplijnen (houd Alt ingedrukt om ze uit te zetten). Een gestippelde veilige rand (5 mm) laat zien waar je tekst moet houden; die komt nooit in de export. De editor opent met een voorbeeldflyer; *Nieuwe flyer…* geeft een leeg vel.
+- **C.A.-logo's slepen:** het tabblad *Logo's* toont het officiële logo-assortiment uit de logo-finder met filters op taal, lijnkleur en achtergrond. Klik op een logo of sleep het op de flyer; het komt op volle grootte binnen (tot 3000 px breed), zodat het scherp blijft in druk.
+- **Zin van de 6e Traditie slepen:** het tabblad *6e Traditie* toont de zin letterlijk zoals de CA Drukwerk Checker hem controleert. Sleep hem op de flyer of voeg hem onderaan toe. **Alleen Nederlands en Engels zijn beschikbaar:** alleen voor die twee talen heeft de Checker een gecontroleerde zin. Andere talen voeg je toe in `district.php` met `FLYER_TRADITIEZINNEN` zodra de tekst gecontroleerd is; de editor vertaalt de zin nooit zelf.
+- **Exporteren alleen als PNG of PDF:** A3, A4, A5, A6 en DL, staand of liggend, op 300 dpi, plus 1080 × 1080 en 1080 × 1920 px voor social media. De PNG bevat zijn resolutie; de pdf is één pagina op de exacte papiermaat. Na het exporteren verwijst de editor naar de **CA Drukwerk Checker** (controleert logo, zin, anonimiteit en drukklaarheid) en de **Print-Ready-Maker** (voegt afloop toe en zet om voor de drukker). De editor zelf exporteert zonder afloop en zonder CMYK. De adressen zijn aan te passen met `DRUKWERK_CHECKER_URL` en `PRINT_READY_URL` in `district.php` (alleen https).
+- Je werk wordt automatisch bewaard in je eigen browser, niet op de server, en staat er de volgende keer weer.
+- Gebouwd op [Konva](https://konvajs.org/) (MIT, lokaal in `vendor/`, geen extern script). Canvix heeft Node.js en een database nodig en draait niet op dit soort hosting; deze editor gebruikt dezelfde canvas-bibliotheek, maar dan veel lichter.
+- Nieuwe bestanden: `flyereditor.php`, `api_flyereditor.php`, `flyer_zinnen.php` en `vendor/konva.min.js`; `lib_mail.php` kan nu ook logo's op volle grootte ophalen.
+
 ### 🗑 Campagnes verwijderen, "Andere online campagnes" en een knoppenrij bij Campagnes
 
 - **Campagnes verwijderen:** bij elke campagne staat nu een 🗑-knop. Mag: IT, de voorzitter, de coördinator die dat type goedkeurt (Media Coördinator bij fysiek, Coördinator Social Media bij online) en de maker zolang de campagne nog niet is goedgekeurd. De deelnemers en bijlagen van de campagne verdwijnen mee; e-mails en social posts die eraan gekoppeld waren blijven bestaan, maar zijn dan niet meer gekoppeld. Het verwijderen van een online campagne komt in het logboek, en de campagne blijft daar en in het campagnefilter herkenbaar als "naam (verwijderd)".

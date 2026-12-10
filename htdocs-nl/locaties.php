@@ -56,6 +56,7 @@ $fotoAnonymizerUrl = defined('FOTO_ANONYMIZER_URL') && preg_match('#^https://#i'
       <a class="btn-primary" href="campagnestatistieken.php">📊 Campagne statistieken</a>
       <?php endif; ?>
       <a class="btn-primary" href="<?= htmlspecialchars($fotoAnonymizerUrl) ?>" target="_blank" rel="noopener noreferrer" title="Gezichten in foto's onherkenbaar maken voor flyers en social posts (draait volledig in je browser)">📷 Foto Anonymizer</a>
+      <a class="btn-primary" href="flyereditor.php" title="Snel een flyer maken met C.A.-logo's en de zin van de 6e Traditie (export als PNG of PDF)">🎨 Flyer-editor</a>
     </div>
   </div>
 
