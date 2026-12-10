@@ -172,6 +172,9 @@ $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HE
         <button class="secondary" data-tab="zin">6th Tradition</button>
       </div>
 
+      <!-- One file picker outside the tabs; the button in Add and the one in the Photos tab open the same picker. -->
+      <input type="file" id="fe-bestand" accept="image/png,image/jpeg,image/webp,image/gif" multiple style="display:none;" />
+
       <div id="fe-tab-toevoegen">
         <div class="fe-knoppen">
           <button class="secondary" id="fe-add-titel">Aa Title</button>
@@ -179,9 +182,8 @@ $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HE
           <button class="secondary" id="fe-add-rect">▭ Rectangle</button>
           <button class="secondary" id="fe-add-ellipse">◯ Circle</button>
           <button class="secondary" id="fe-add-lijn">— Line</button>
-          <label class="fe-knop" for="fe-bestand">🖼 Image</label>
+          <label class="fe-knop" for="fe-bestand">🖼 Own photo</label>
         </div>
-        <input type="file" id="fe-bestand" accept="image/png,image/jpeg,image/webp,image/gif" multiple style="display:none;" />
         <p class="fe-hint" style="margin-top:12px;">Drag images from your computer onto the flyer, or paste a screenshot (Ctrl+V). You can then move, resize and rotate photos and logos.</p>
         <p class="fe-hint">Are there recognisable faces in a photo? Make them unrecognisable first (Tradition 12): <a href="<?= htmlspecialchars($links['anonymizer']) ?>" target="_blank" rel="noopener noreferrer">📷 Photo Anonymizer</a></p>
       </div>
@@ -199,6 +201,12 @@ $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HE
 
       <!-- Pixabay tab: the browser sends only search words and a number to our own server, which talks to Pixabay (the key stays on the server). -->
       <div id="fe-tab-fotos" style="display:none;">
+        <div class="fe-veld">
+          <strong style="font-size:13px;">Your own photo or image</strong>
+          <div style="margin-top:6px;"><label class="fe-knop" id="fe-ph-eigen" for="fe-bestand" style="text-align:left; padding:9px 10px;">🖼 Browse your computer</label></div>
+          <p class="fe-hint" style="margin:6px 0 0;">Or drag the file onto the flyer, or paste with Ctrl+V. JPG, PNG, WebP or GIF up to 25 MB; large photos are reduced to 3000 pixels.</p>
+        </div>
+        <div class="fe-veld" style="border-top:1px solid var(--border, #d9dedc); padding-top:10px; margin-top:12px;"><strong style="font-size:13px;">Search Pixabay</strong></div>
         <p class="fe-hint" style="margin-top:0;">Search free-to-use photos, illustrations and vectors on Pixabay. The Pixabay licence allows use, also commercial, without attribution.</p>
         <div id="fe-ph-zoek" style="display:none;">
           <div class="fe-rij" style="gap:6px; margin-bottom:6px;">

@@ -172,6 +172,9 @@ $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HE
         <button class="secondary" data-tab="zin">6e Traditie</button>
       </div>
 
+      <!-- Eén bestandskiezer buiten de tabbladen; de knop in Toevoegen en die in het Foto-tabblad openen dezelfde kiezer. -->
+      <input type="file" id="fe-bestand" accept="image/png,image/jpeg,image/webp,image/gif" multiple style="display:none;" />
+
       <div id="fe-tab-toevoegen">
         <div class="fe-knoppen">
           <button class="secondary" id="fe-add-titel">Aa Titel</button>
@@ -179,9 +182,8 @@ $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HE
           <button class="secondary" id="fe-add-rect">▭ Vierkant</button>
           <button class="secondary" id="fe-add-ellipse">◯ Cirkel</button>
           <button class="secondary" id="fe-add-lijn">— Lijn</button>
-          <label class="fe-knop" for="fe-bestand">🖼 Afbeelding</label>
+          <label class="fe-knop" for="fe-bestand">🖼 Eigen foto</label>
         </div>
-        <input type="file" id="fe-bestand" accept="image/png,image/jpeg,image/webp,image/gif" multiple style="display:none;" />
         <p class="fe-hint" style="margin-top:12px;">Sleep afbeeldingen vanaf je computer op de flyer, of plak een screenshot (Ctrl+V). Foto's en logo's kun je daarna verplaatsen, vergroten en draaien.</p>
         <p class="fe-hint">Staan er herkenbare gezichten op een foto? Maak ze eerst onherkenbaar (Traditie 12): <a href="<?= htmlspecialchars($links['anonymizer']) ?>" target="_blank" rel="noopener noreferrer">📷 Foto Anonymizer</a></p>
       </div>
@@ -199,6 +201,12 @@ $json = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HE
 
       <!-- Pixabay-tabblad: de browser stuurt alleen zoekwoorden en een nummer naar onze eigen server; die praat met Pixabay (de sleutel blijft op de server). -->
       <div id="fe-tab-fotos" style="display:none;">
+        <div class="fe-veld">
+          <strong style="font-size:13px;">Eigen foto of afbeelding</strong>
+          <div style="margin-top:6px;"><label class="fe-knop" id="fe-ph-eigen" for="fe-bestand" style="text-align:left; padding:9px 10px;">🖼 Kies van je computer</label></div>
+          <p class="fe-hint" style="margin:6px 0 0;">Of sleep het bestand op de flyer, of plak met Ctrl+V. JPG, PNG, WebP of GIF tot 25 MB; grote foto's worden verkleind tot 3000 pixels.</p>
+        </div>
+        <div class="fe-veld" style="border-top:1px solid var(--border, #d9dedc); padding-top:10px; margin-top:12px;"><strong style="font-size:13px;">Zoeken bij Pixabay</strong></div>
         <p class="fe-hint" style="margin-top:0;">Zoek vrij te gebruiken foto's, illustraties en vectoren bij Pixabay. De Pixabay-licentie staat gebruik toe, ook commercieel, zonder bronvermelding.</p>
         <div id="fe-ph-zoek" style="display:none;">
           <div class="fe-rij" style="gap:6px; margin-bottom:6px;">
