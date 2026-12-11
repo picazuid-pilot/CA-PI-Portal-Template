@@ -4,17 +4,19 @@ require __DIR__ . '/config.php';
 header('Content-Type: application/json; charset=utf-8');
 require_once __DIR__ . '/lib_mail.php';
 require_once __DIR__ . '/lib_flyer.php';
+require_once __DIR__ . '/lib_modules.php';
 
 $action = $_GET['action'] ?? '';
 // Gastlinks: mensen buiten het comité kunnen de flyer-editor gebruiken zonder account. De link bevat een geheim (128 bits, willekeurig); op de server staat alleen de hash ervan, dus een lek van data/ geeft geen werkende links. Een gast kan niets anders dan logo's en Pixabay-afbeeldingen ophalen; het ontwerp blijft in de browser van de gast.
 $gast = null;
 if (isset($_GET['gast'])) {
     header('Cache-Control: no-store');
-    [$gast, $gastCode] = flyer_gast_controle((string)$_GET['gast']);
+    [$gast, $gastCode] = module_aan('campagnes') ? flyer_gast_controle((string)$_GET['gast']) : [null, 403]; // Staat Campagnes uit, dan werken ook de gastlinks niet: een gast ziet dezelfde neutrale melding als bij een ongeldige link, en de link wordt niet eens meegeteld.
     if (!$gast) respond(['error' => 'Deze gastlink is niet (meer) geldig.'], $gastCode === 429 ? 429 : 403);
     if (!in_array($action, FLYER_GAST_ACTIES, true)) respond(['error' => 'Dit kan niet met een gastlink.'], 403);
 } else {
     require_login();
+    module_bewaak_api('campagnes'); // Bewaker: staat het onderdeel uit (IT-Instellingen), dan werkt deze API niet.
 }
 $wie = $gast ? 'g' . substr($gast['hash'], 0, 12) : current_user_slug();      // Teller voor de beperkingen: ingelogde gebruiker, of de gastlink (alleen een stuk van de hash)
 

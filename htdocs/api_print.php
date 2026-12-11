@@ -1,5 +1,8 @@
 <?php
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/lib_modules.php';
+// Parts that can be switched off (IT Settings): the actions of a part that is off do not work.
+module_bewaak_acties(['bestelling_*' => 'bestellingen', 'leverancier_*' => 'leveranciers']);
 require_once __DIR__ . '/lib_reservations.php';
 header('Content-Type: application/json; charset=utf-8');
 

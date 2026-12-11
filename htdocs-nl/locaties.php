@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/lib_modules.php';
 if (empty($_SESSION['user_id'])) {
     header('Location: login.php');
     exit;
@@ -25,10 +26,10 @@ $fotoAnonymizerUrl = defined('FOTO_ANONYMIZER_URL') && preg_match('#^https://#i'
   <div class="toolbar">
     <div style="display:flex; gap:6px;">
       <button class="secondary" data-view="lijst" onclick="toonView('lijst')">Klantenbestand</button>
-      <button class="secondary" data-view="bulk" onclick="toonView('bulk')">Bulk-import</button>
-      <button class="secondary" data-view="campagnes" onclick="toonView('campagnes')">Campagnes</button>
-      <button class="secondary" data-view="targets" onclick="toonView('targets')">Targets</button>
-      <button class="secondary" data-view="campagne_ideeen" onclick="toonView('campagne_ideeen')">Ideeontwikkeling</button>
+      <?php if (module_aan('bulk')): ?><button class="secondary" data-view="bulk" onclick="toonView('bulk')">Bulk-import</button><?php endif; ?>
+      <?php if (module_aan('campagnes')): ?><button class="secondary" data-view="campagnes" onclick="toonView('campagnes')">Campagnes</button><?php endif; ?>
+      <?php if (module_aan('targets')): ?><button class="secondary" data-view="targets" onclick="toonView('targets')">Targets</button><?php endif; ?>
+      <?php if (module_aan('ideeen')): ?><button class="secondary" data-view="campagne_ideeen" onclick="toonView('campagne_ideeen')">Ideeontwikkeling</button><?php endif; ?>
     </div>
     <div class="right" id="lijst-tools">
       <input id="zoek" placeholder="Zoek op naam of plaats…" style="width:220px;" oninput="renderLijst()" />
@@ -144,7 +145,7 @@ $fotoAnonymizerUrl = defined('FOTO_ANONYMIZER_URL') && preg_match('#^https://#i'
 
   <!-- ===== Targets (instanties voor mediacampagnes) ===== -->
   <div id="view-targets" class="card" style="display:none;">
-    <?php require __DIR__ . '/maandtargets_blok.php'; ?>
+    <?php if (module_aan('targets')) require __DIR__ . '/maandtargets_blok.php'; ?>
     <div class="toolbar" style="margin-bottom:0;">
       <strong>Targets — Fysiek</strong>
       <button class="primary" onclick="openTargetForm('fysiek')">+ Target toevoegen (fysiek)</button>
@@ -212,7 +213,7 @@ $fotoAnonymizerUrl = defined('FOTO_ANONYMIZER_URL') && preg_match('#^https://#i'
 
       <label>Target (instantie, optioneel)</label>
       <div class="form-grid">
-        <div><select id="id-target-select" onchange="targetSelectGewijzigd()"><option value="">— kies een bestaande target —</option></select></div>
+        <div<?= module_aan('targets') ? '' : ' style="display:none;"' ?>><select id="id-target-select" onchange="targetSelectGewijzigd()"><option value="">— kies een bestaande target —</option></select></div>
         <div><input id="id-target-vrij" placeholder="Of typ een naam (nog geen target)" /></div>
       </div>
 
@@ -358,12 +359,16 @@ $fotoAnonymizerUrl = defined('FOTO_ANONYMIZER_URL') && preg_match('#^https://#i'
 
 <script>
 const isAdmin = <?= heeft_rol(['admin']) ? 'true' : 'false' ?>;
+// Welke onderdelen aan staan (IT-Instellingen). Een tabblad van een uitgezet onderdeel valt terug op het Klantenbestand.
+const MODULES = <?= modules_js() ?>;
+const VIEW_MODULE = { bulk: 'bulk', campagnes: 'campagnes', targets: 'targets', campagne_ideeen: 'ideeen' };
 const magFysiekGoedkeuren = <?= heeft_rol(['admin', 'media_coordinator']) ? 'true' : 'false' ?>;
 const magOnlineGoedkeuren = <?= heeft_rol(['admin', 'social_media_coordinator']) ? 'true' : 'false' ?>;
 let locaties = [];
 let huidigeLocatieId = null;
 
 function toonView(v) {
+  if (VIEW_MODULE[v] && !MODULES[VIEW_MODULE[v]]) v = 'lijst';
   ['lijst','bulk','campagnes','targets','campagne_ideeen'].forEach(x => document.getElementById('view-' + x).style.display = x === v ? '' : 'none');
   // Zoeken, sorteren, duplicaten opruimen en + Nieuwe locatie horen alleen bij het Klantenbestand.
   document.getElementById('lijst-tools').style.display = v === 'lijst' ? '' : 'none';
@@ -711,6 +716,7 @@ async function bijlageUploaden(p) {
 // ---- Campagnes ----------------------------------------------------
 
 async function laadCampagnes() {
+  if (!MODULES.campagnes) return;
   const res = await fetch('api_locaties.php?action=campaign_list', { cache: 'no-store' });
   const data = await res.json();
   const statusBadge = { wacht_op_goedkeuring: 'geel', goedgekeurd: 'groen', afgewezen: 'rood' };
@@ -821,6 +827,7 @@ laadInstellingenLocaties().then(laadLocaties);
 let targetsData = [];
 
 async function laadTargets() {
+  if (!MODULES.targets) { targetsData = []; return; }
   if (window.laadMaandTargets) window.laadMaandTargets();
   const res = await fetch('api_locaties.php?action=target_list', { cache: 'no-store' });
   const data = await res.json();
@@ -884,6 +891,7 @@ let materialenHuidigIdee = [];
 let vervolgactiesHuidigIdee = [];
 
 async function laadIdeeen() {
+  if (!MODULES.ideeen) return;
   if (!targetsData.length) await laadTargets();
   const res = await fetch('api_locaties.php?action=idee_list', { cache: 'no-store' });
   const data = await res.json();

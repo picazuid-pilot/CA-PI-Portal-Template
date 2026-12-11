@@ -4,6 +4,20 @@ De belangrijkste updates van het PI Werkportaal-sjabloon, nieuwste bovenaan. All
 
 ## December 2026
 
+### 🧩 Modules en IT-Instellingen: groei in je eigen tempo
+
+Een deel van het portaal is nu **standaard** en een deel is **optioneel**. Vaste IT zet de optionele onderdelen met vinkjes aan of uit, zodat een district kan beginnen met bijvoorbeeld alleen het klantenbestand, de voorraad en simpel financieel beheer, en later meer erbij zet.
+
+- **Waar:** op het dashboard heet de kaart *Leden* voor vaste IT voortaan *Leden en IT-Instellingen* (iedereen anders ziet nog steeds *Leden*), met een nieuwe knop *IT-Instellingen*. Alleen **vaste IT** kan dat openen en wijzigen: niet iemand met tijdelijke IT-rechten en niet het demo-account. Er verandert niets voor een district zolang IT niets uitzet.
+- **Standaard (altijd aan):** Klantenbestand en Nieuwe locatie; Voorraad, Aanvragen en Pakketten; Gezamenlijke agenda en Voorlichting; Overzicht, Declaraties, Boekhouding, Balans en Bijlagen; Drive-database; Profielen, Comité service rollen en Ledenbeheer.
+- **Optioneel (tien, na de update allemaal aan, dus er verdwijnt niets):** *Bulk-import*, *Campagnes* (met e-mail bouwen, social plannen, flyer-editor, statistieken en gastlinks), *Targets* (maand- en mediatargets) en *Ideeontwikkeling* bij PI Locaties; *Bestellingen* en *Leveranciers & prijzen* bij Drukwerk; *To-Do* en *Reserveren* bij Planning & Agenda; *Doorverkopen* en *Gezamenlijke inkoop* bij Financiën.
+- **Uit is uit:** de knoppen en tabbladen verdwijnen (ook van het dashboard), een link naar het tabblad van een uitgezet onderdeel valt terug op het eerste tabblad, een losse pagina toont een nette melding "dit onderdeel staat uit", en de API's weigeren de acties van dat onderdeel (HTTP 403, ook voor wie het adres kent). Agenda-items van een uitgezet onderdeel (targets, reserveringen, e-mail en social posts) verdwijnen uit de gezamenlijke agenda en de agenda-link, en de gastlinks van de flyer-editor werken niet meer als Campagnes uit staat.
+- **Je gegevens blijven bewaard:** er wordt niets verwijderd. Zet je het onderdeel weer aan, dan staat alles er weer. Boekingen die aan een uitgezette doorverkoop of gezamenlijke inkoop hangen, houden hun koppeling, ook als je ze bewerkt.
+- **Volgorde op het dashboard:** eerst de standaardknoppen, daarna de optionele. De kaart *Financiën* krijgt *Boekhouding*, *Balans* en *Bijlagen* als vaste knoppen (*Overzicht* en *Balans* openen hetzelfde scherm).
+- **Logboek:** IT-Instellingen toont de laatste wijzigingen: wie, wanneer en welk onderdeel aan of uit ging.
+- **Later extra's als losse bestanden:** een nieuw onderdeel komt als pagina's en API's plus een klein bestand `modules/<id>.json` (naam, uitleg, dashboardknoppen, kaart). Het staat daarna in IT-Instellingen met een vinkje, **standaard uit**; een fout modulebestand wordt overgeslagen en daar gemeld. Zie `modules/README.txt`; de pagina's en API's van een nieuw onderdeel beveiligen zichzelf met één regel (`module_bewaak_pagina('id')` of `module_bewaak_api('id')`).
+- Nieuwe bestanden: `lib_modules.php`, `api_modules.php`, `it_instellingen.php` en `modules/README.txt`; gewijzigd: `index.php`, `locaties.php`, `drukwerk.php`, `financien.php`, `voorlichting.php` en één bewakerregel in `api_locaties.php`, `api_drukwerk.php`, `api_financien.php`, `api_voorlichting.php`, `api_reserveringen.php`, `api_mailbouwer.php`, `mailbouwer.php`, `api_social.php`, `social.php`, `flyereditor.php`, `api_flyereditor.php`, `campagnestatistieken.php`, `api_campagnestatistieken.php`, `api_maandtargets.php` en `lib_maandtargets.php`. De instellingen komen in `data/modules.json` (en een klein logboek in `data/modules_log.json`).
+
 ### 🎯 Maandelijkse targets door de voorzitter
 
 De voorzitter kan nu een **maandelijkse target** plaatsen: de opdracht van de maand voor de rollen die hij of zij kiest, bijvoorbeeld *Target januari voor alle PI liaisons: zoek 3 nieuwe locaties waar je flyers mag neerzetten of een poster mag hangen; zoek 1 bestaande locatie waar je voorlichting mag doen; …*

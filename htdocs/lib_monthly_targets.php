@@ -1,6 +1,7 @@
 <?php
 // Monthly targets: the task the chair sets per month for chosen roles. Stored in data/maandtargets.json, log in data/maandtargets_log.json, attachments in data/maandtargets_bijlagen/ (only reachable through the API behind the login).
 require_once __DIR__ . '/lib_opslag.php';
+require_once __DIR__ . '/lib_modules.php';
 
 const MAANDTARGET_MAX = 600;
 const MAANDTARGET_TITEL_TEKENS = 120;
@@ -808,6 +809,7 @@ function maandtarget_verstuur_naar($id, $persoonIds) {
 // ---- Agenda -----------------------------------------------------------------------------------------------------------
 // One read-only agenda item for the whole month per target (datum up to and including datumTot).
 function maandtargets_agenda_items() {
+    if (!module_aan('targets')) return []; // When Targets is switched off, no targets appear in the calendar or the calendar link.
     $uit = [];
     foreach (maandtargets_alle() as $t) {
         if (!maandtarget_maand_geldig($t['maand'] ?? '', false)) continue;

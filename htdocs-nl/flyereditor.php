@@ -1,13 +1,15 @@
 <?php
 require __DIR__ . '/config.php';
 require_once __DIR__ . '/lib_flyer.php';
+require_once __DIR__ . '/lib_modules.php';
+if (!isset($_GET['gast'])) module_bewaak_pagina('campagnes'); // Bewaker: staat het onderdeel uit (IT-Instellingen), dan opent deze pagina niet.
 // Gastmodus: geen sessie nodig. Zonder geldige link een neutrale foutpagina, zonder te verklappen waarom (onbekend, verlopen of ingetrokken).
 $gastToken = '';
 if (isset($_GET['gast'])) {
     header('Referrer-Policy: no-referrer');
     header('X-Robots-Tag: noindex, nofollow');
     header('Cache-Control: no-store');
-    [$gastRec, $gastCode] = flyer_gast_controle((string)$_GET['gast']);
+    [$gastRec, $gastCode] = module_aan('campagnes') ? flyer_gast_controle((string)$_GET['gast']) : [null, 403]; // Staat Campagnes uit, dan werken ook de gastlinks niet: een gast ziet dezelfde neutrale melding als bij een ongeldige link, en de link wordt niet eens meegeteld.
     if (!$gastRec) {
         http_response_code($gastCode === 429 ? 429 : 403);
 ?><!DOCTYPE html>

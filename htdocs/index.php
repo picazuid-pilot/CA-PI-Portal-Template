@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/lib_modules.php';
 if (empty($_SESSION['user_id'])) {
     header('Location: login.php');
     exit;
@@ -28,21 +29,15 @@ if (empty($_SESSION['user_id'])) {
       <div class="sub-buttons">
         <a class="sub-btn" href="locations.php">Customer directory</a>
         <a class="sub-btn" href="locations.php?nieuw=1">New location</a>
-        <a class="sub-btn" href="locations.php?tab=bulk">Bulk import</a>
-        <a class="sub-btn" href="locations.php?tab=campagnes">Campaigns</a>
-        <a class="sub-btn" href="locations.php?tab=targets">Targets</a>
-        <a class="sub-btn" href="locations.php?tab=campagne_ideeen">Idea development</a>
-      </div>
+<?= module_dashboard_knoppen('locaties') ?>      </div>
     </div>
 
     <div class="category-card">
       <h3>📦 Print</h3>
       <div class="sub-buttons">
         <a class="sub-btn" href="print.php?tab=voorraad">Stock</a>
-        <a class="sub-btn" href="print.php?tab=bestellingen">Orders</a>
         <a class="sub-btn" href="print.php?tab=aanvragen">Submit a request</a>
-        <a class="sub-btn" href="print.php?tab=leveranciers">Suppliers &amp; pricing</a>
-      </div>
+<?= module_dashboard_knoppen('drukwerk') ?>      </div>
     </div>
 
     <div class="category-card">
@@ -50,9 +45,7 @@ if (empty($_SESSION['user_id'])) {
       <div class="sub-buttons">
         <a class="sub-btn" href="outreach.php?tab=agenda">Shared calendar</a>
         <a class="sub-btn" href="outreach.php?tab=voorlichting">Outreach</a>
-        <a class="sub-btn" href="outreach.php?tab=todo">To-do</a>
-        <a class="sub-btn" href="outreach.php?tab=reserveren">Reserve</a>
-      </div>
+<?= module_dashboard_knoppen('planning') ?>      </div>
     </div>
 
     <div class="category-card">
@@ -60,7 +53,9 @@ if (empty($_SESSION['user_id'])) {
       <div class="sub-buttons">
         <a class="sub-btn" href="finance.php?tab=balans">Overview</a>
         <a class="sub-btn" href="finance.php?tab=aanvragen">Submit a reimbursement</a>
-      </div>
+        <a class="sub-btn" href="finance.php?tab=boekhouding">Bookkeeping</a>
+        <a class="sub-btn" href="finance.php?tab=balans">Balance sheet</a>
+<?= module_dashboard_knoppen('financien') ?>      </div>
     </div>
 
     <div class="category-card">
@@ -68,11 +63,11 @@ if (empty($_SESSION['user_id'])) {
       <div class="sub-buttons">
         <a class="sub-btn" href="drive_files.php">Files</a>
         <a class="sub-btn" href="minutes_agendas.php">Minutes &amp; Agendas</a>
-      </div>
+<?= module_dashboard_knoppen('drive') ?>      </div>
     </div>
 
     <div class="category-card">
-      <h3>👥 Members</h3>
+      <h3><?= (heeft_vaste_it() && !is_demo_gebruiker()) ? '👥 Members and IT Settings' : '👥 Members' ?></h3>
       <div class="sub-buttons">
         <a class="sub-btn" href="members.php">Profiles</a>
         <a class="sub-btn" href="committee_roles.php">Committee Service Roles</a>
@@ -81,9 +76,13 @@ if (empty($_SESSION['user_id'])) {
         <?php else: ?>
         <button disabled title="IT and chairperson only">Member Management</button>
         <?php endif; ?>
-      </div>
+        <?php if (heeft_vaste_it() && !is_demo_gebruiker()): ?>
+        <a class="sub-btn" href="it_settings.php">IT Settings</a>
+        <?php endif; ?>
+<?= module_dashboard_knoppen('leden') ?>      </div>
     </div>
 
+<?= module_dashboard_extra_kaarten() ?>
   </div>
 
   <div class="card" style="margin-bottom:20px;">

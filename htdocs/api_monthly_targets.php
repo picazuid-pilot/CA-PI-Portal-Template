@@ -1,6 +1,8 @@
 <?php
 // API for the monthly targets: reading for everyone who is logged in; posting, editing, deleting and sending only for the chair.
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/lib_modules.php';
+module_bewaak_api('targets'); // Guard: when the part is switched off (IT Settings), this API does not work.
 require_once __DIR__ . '/lib_monthly_targets.php';
 
 $action = $_GET['action'] ?? '';

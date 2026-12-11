@@ -1,5 +1,8 @@
 <?php
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/lib_modules.php';
+// Onderdelen die uit kunnen staan (IT-Instellingen): de acties van een uitgezet onderdeel werken dan niet.
+module_bewaak_acties(['bestelling_*' => 'bestellingen', 'leverancier_*' => 'leveranciers']);
 require_once __DIR__ . '/lib_reserveringen.php';
 header('Content-Type: application/json; charset=utf-8');
 

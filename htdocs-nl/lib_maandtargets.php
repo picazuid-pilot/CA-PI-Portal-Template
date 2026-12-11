@@ -1,6 +1,7 @@
 <?php
 // Maandelijkse targets: de opdracht van de voorzitter per maand voor gekozen rollen. Opslag in data/maandtargets.json, logboek in data/maandtargets_log.json, bijlagen in data/maandtargets_bijlagen/ (alleen bereikbaar via de API achter de login).
 require_once __DIR__ . '/lib_opslag.php';
+require_once __DIR__ . '/lib_modules.php';
 
 const MAANDTARGET_MAX = 600;
 const MAANDTARGET_TITEL_TEKENS = 120;
@@ -808,6 +809,7 @@ function maandtarget_verstuur_naar($id, $persoonIds) {
 // ---- Agenda -----------------------------------------------------------------------------------------------------------
 // Een alleen-lezen agendapunt voor de hele maand per target (datum tot en met datumTot).
 function maandtargets_agenda_items() {
+    if (!module_aan('targets')) return []; // Staat Targets uit, dan komen er geen targets in de agenda en de agenda-link.
     $uit = [];
     foreach (maandtargets_alle() as $t) {
         if (!maandtarget_maand_geldig($t['maand'] ?? '', false)) continue;

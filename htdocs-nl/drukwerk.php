@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/lib_modules.php';
 if (empty($_SESSION['user_id'])) {
     header('Location: login.php');
     exit;
@@ -25,9 +26,9 @@ $isCoordinator = heeft_rol(['admin', 'coordinator_drukwerk']);
     <div style="display:flex; gap:6px; flex-wrap:wrap;">
       <button class="secondary" onclick="toonView('voorraad')">Voorraad</button>
       <button class="secondary" onclick="toonView('aanvragen')">Aanvragen</button>
-      <button class="secondary" onclick="toonView('bestellingen')">Bestellingen</button>
+      <?php if (module_aan('bestellingen')): ?><button class="secondary" onclick="toonView('bestellingen')">Bestellingen</button><?php endif; ?>
       <button class="secondary" onclick="toonView('pakketten')">Pakketten</button>
-      <button class="secondary" onclick="toonView('leveranciers')">Leveranciers &amp; prijzen</button>
+      <?php if (module_aan('leveranciers')): ?><button class="secondary" onclick="toonView('leveranciers')">Leveranciers &amp; prijzen</button><?php endif; ?>
     </div>
   </div>
 
@@ -291,7 +292,11 @@ let huidigeAanvraagId = null;
 let huidigLeverancierId = null;
 let huidigPakketId = null;
 
+// Welke onderdelen aan staan (IT-Instellingen). Het tabblad van een uitgezet onderdeel valt terug op Voorraad.
+const MODULES = <?= modules_js() ?>;
+const VIEW_MODULE = { bestellingen: 'bestellingen', leveranciers: 'leveranciers' };
 function toonView(v) {
+  if (VIEW_MODULE[v] && !MODULES[VIEW_MODULE[v]]) v = 'voorraad';
   ['voorraad','aanvragen','bestellingen','pakketten','leveranciers'].forEach(x => document.getElementById('view-' + x).style.display = x === v ? '' : 'none');
 }
 function sluitModal(id) { document.getElementById(id).style.display = 'none'; }
@@ -818,6 +823,7 @@ async function besluitNemen(besluit) {
 // ---- Bestellingen ----------------------------------------------------
 
 async function laadBestellingen() {
+  if (!MODULES.bestellingen) return;
   const res = await fetch('api_drukwerk.php?action=bestelling_list');
   const data = await res.json();
   const statusBadge = { aangevraagd: 'geel', afgewezen: 'rood', besteld: 'geel', onderweg: 'geel', ontvangen: 'groen' };
@@ -885,6 +891,7 @@ async function wijzigBestellingStatus(id, status) {
 // ---- Leveranciers & prijzen ----------------------------------------------------
 
 async function laadLeveranciers() {
+  if (!MODULES.leveranciers) return;
   const res = await fetch('api_drukwerk.php?action=leverancier_list');
   const data = await res.json();
   const perProduct = {};

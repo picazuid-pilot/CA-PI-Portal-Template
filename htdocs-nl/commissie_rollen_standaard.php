@@ -1,5 +1,5 @@
 <?php
-// Gedeelde standaardinhoud voor Committee Service Rollen, gebruikt door
+// Gedeelde standaardinhoud voor Comité Service Rollen, gebruikt door
 // zowel committee_rollen.php (weergave) als api_commissie_rollen.php
 // (voor "Reset naar standaardwaarden" en als basis bij het eerste keer
 // bewerken van één rol). Wijzig deze inhoud alleen hier — nooit los in
@@ -11,7 +11,7 @@ function standaard_commissie_rollen() {
             'naam' => 'PI Voorzitter',
             'sleutel' => 'voorzitter',
             'sobriety' => '2 jaar aaneengesloten (voorgesteld)',
-            'ervaring' => '1 jaar committee-ervaring (voorgesteld)',
+            'ervaring' => '1 jaar comité-ervaring (voorgesteld)',
             'termijn' => '1 jaar (voorgesteld)',
             'taken' => [
                 'Coördineert en stuurt alle commissie-activiteiten aan',
@@ -29,7 +29,7 @@ function standaard_commissie_rollen() {
             'naam' => 'PI Penningmeester',
             'sleutel' => 'penningmeester',
             'sobriety' => '1 jaar aaneengesloten (voorgesteld)',
-            'ervaring' => '6 maanden committee-ervaring (voorgesteld)',
+            'ervaring' => '6 maanden comité-ervaring (voorgesteld)',
             'termijn' => '1 jaar (voorgesteld)',
             'taken' => [
                 'Beheert de financiën van de commissie: inkomsten, uitgaven, en het saldo',
@@ -44,7 +44,7 @@ function standaard_commissie_rollen() {
             'naam' => 'PI Secretaris',
             'sleutel' => 'secretaris',
             'sobriety' => '1 jaar aaneengesloten (voorgesteld)',
-            'ervaring' => '6 maanden committee-ervaring (voorgesteld)',
+            'ervaring' => '6 maanden comité-ervaring (voorgesteld)',
             'termijn' => '1 jaar (voorgesteld)',
             'taken' => [
                 'Maakt nauwkeurige notulen van elke commissievergadering',
@@ -59,7 +59,7 @@ function standaard_commissie_rollen() {
             'naam' => 'PI Coördinator Literatuur',
             'sleutel' => 'coordinator_literatuur',
             'sobriety' => '1 jaar aaneengesloten (voorgesteld)',
-            'ervaring' => '6 maanden committee-ervaring (voorgesteld)',
+            'ervaring' => '6 maanden comité-ervaring (voorgesteld)',
             'termijn' => '1 jaar (voorgesteld)',
             'taken' => [
                 'Houdt voldoende literatuurvoorraad aan om aan de redelijke behoeften van de commissie te voldoen',
@@ -73,7 +73,7 @@ function standaard_commissie_rollen() {
             'naam' => 'PI Coördinator Drukwerk',
             'sleutel' => 'coordinator_drukwerk',
             'sobriety' => '1 jaar aaneengesloten (voorgesteld)',
-            'ervaring' => '6 maanden committee-ervaring (voorgesteld)',
+            'ervaring' => '6 maanden comité-ervaring (voorgesteld)',
             'termijn' => '1 jaar (voorgesteld)',
             'taken' => [
                 'Bepaalt waar en hoe posters/folders in de lokale gemeenschap verspreid moeten worden (huisartsen, apotheken, scholen, universiteiten, bibliotheken, gemeentegebouwen, etc.)',
@@ -88,7 +88,7 @@ function standaard_commissie_rollen() {
             'naam' => 'PI Coördinator Voorlichting',
             'sleutel' => 'coordinator_voorlichting',
             'sobriety' => '1 jaar aaneengesloten (voorgesteld)',
-            'ervaring' => '6 maanden committee-ervaring (voorgesteld)',
+            'ervaring' => '6 maanden comité-ervaring (voorgesteld)',
             'termijn' => '1 jaar (voorgesteld)',
             'taken' => [
                 'Onderhoudt contact met de professionele gemeenschap: zorginstellingen, ziekenhuizen, klinieken, hulpverleningsorganisaties, justitie, scholen',
@@ -102,7 +102,7 @@ function standaard_commissie_rollen() {
             'naam' => 'PI Media Coördinator',
             'sleutel' => 'media_coordinator',
             'sobriety' => '1 jaar aaneengesloten (voorgesteld)',
-            'ervaring' => '6 maanden committee-ervaring (voorgesteld)',
+            'ervaring' => '6 maanden comité-ervaring (voorgesteld)',
             'termijn' => '1 jaar (voorgesteld)',
             'taken' => [
                 'Onderhoudt contact met lokale media (radio, pers, print, televisie)',
@@ -117,7 +117,7 @@ function standaard_commissie_rollen() {
             'naam' => 'PI Coördinator Social Media',
             'sleutel' => 'social_media_coordinator',
             'sobriety' => '1 jaar aaneengesloten (voorgesteld)',
-            'ervaring' => '6 maanden committee-ervaring (voorgesteld)',
+            'ervaring' => '6 maanden comité-ervaring (voorgesteld)',
             'termijn' => '1 jaar (voorgesteld)',
             'taken' => [
                 'Beheert de social-mediakanalen van de commissie, met inachtneming van de Tradities en bescherming van anonimiteit',

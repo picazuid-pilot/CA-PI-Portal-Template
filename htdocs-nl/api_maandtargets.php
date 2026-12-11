@@ -1,6 +1,8 @@
 <?php
 // API voor de maandelijkse targets: lezen voor iedereen die is ingelogd; plaatsen, wijzigen, verwijderen en versturen alleen voor de voorzitter.
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/lib_modules.php';
+module_bewaak_api('targets'); // Bewaker: staat het onderdeel uit (IT-Instellingen), dan werkt deze API niet.
 require_once __DIR__ . '/lib_maandtargets.php';
 
 $action = $_GET['action'] ?? '';

@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/lib_modules.php';
 if (empty($_SESSION['user_id'])) {
     header('Location: login.php');
     exit;
@@ -27,8 +28,8 @@ $eigenUserId = $_SESSION['user_id'];
     <div style="display:flex; gap:6px;">
       <button class="secondary" onclick="toonView('agenda')">Shared calendar</button>
       <button class="secondary" onclick="toonView('voorlichting')">Outreach</button>
-      <button class="secondary" onclick="toonView('reserveren')">Reserve</button>
-      <button class="secondary" onclick="toonView('todo')">To-Do</button>
+      <?php if (module_aan('reserveren')): ?><button class="secondary" onclick="toonView('reserveren')">Reserve</button><?php endif; ?>
+      <?php if (module_aan('todo')): ?><button class="secondary" onclick="toonView('todo')">To-Do</button><?php endif; ?>
     </div>
     <div class="right" id="voorlichting-acties" style="display:none;">
       <button class="secondary" onclick="kopieerExterneLink()">🔗 Copy external request link</button>
@@ -394,7 +395,11 @@ async function instellingenOpslaan() {
   renderTodos();
 }
 
+// Which parts are on (IT Settings). The tab of a part that is switched off falls back to the Shared calendar.
+const MODULES = <?= modules_js() ?>;
+const VIEW_MODULE = { todo: 'todo', reserveren: 'reserveren' };
 function toonView(v) {
+  if (VIEW_MODULE[v] && !MODULES[VIEW_MODULE[v]]) v = 'agenda';
   ['agenda', 'voorlichting', 'todo', 'reserveren'].forEach(x => document.getElementById('view-' + x).style.display = x === v ? '' : 'none');
   if (v === 'reserveren') laadReserveringen();
   document.getElementById('agenda-acties').style.display = v === 'agenda' ? 'flex' : 'none';
@@ -825,6 +830,7 @@ let ledenLijstVoorTaken = [];
 let huidigeTodoId = null;
 
 async function laadTodos() {
+  if (!MODULES.todo) return;
   const res = await fetch('api_outreach.php?action=todo_list', { cache: 'no-store' });
   const data = await res.json();
   todosData = data.todos;
@@ -1155,6 +1161,7 @@ async function agendaVerwijderen(id) {
 // ---- Reserving promotional items ----
 let rsData = { items: [], reserveringen: [] };
 async function laadReserveringen() {
+  if (!MODULES.reserveren) return;
   const res = await fetch('api_reservations.php?action=reserveringen_list', { cache: 'no-store' });
   if (!res.ok) return;
   rsData = await res.json();

@@ -4,6 +4,20 @@ Highlights of the PI Work Portal template, newest first. Everything below is in 
 
 ## December 2026
 
+### 🧩 Modules and IT Settings: grow at your own pace
+
+Part of the portal is now **standard** and part is **optional**. Permanent IT switches the optional parts on or off with checkboxes, so a district can start with, say, only the customer directory, stock and simple finance and add more when it is ready.
+
+- **Where:** on the dashboard the *Members* card becomes *Members and IT Settings* for permanent IT (everyone else still sees *Members*), with a new *IT Settings* button. Only **permanent IT** can open and change it: not people with temporary IT rights and not the demo account. Nothing changes for a district until IT switches something off.
+- **Standard (always on):** Customer directory and New location; Stock, Requests and Packages; Shared calendar and Outreach; Overview, Reimbursements, Bookkeeping and Balance sheet; Drive Database; Profiles, Committee Service Roles and Member Management.
+- **Optional (ten, all on after the update, so nothing disappears):** *Bulk import*, *Campaigns* (with the e-mail builder, social planner, flyer editor, statistics and guest links), *Targets* (monthly and media targets) and *Idea development* under PI Locations; *Orders* and *Suppliers & pricing* under Print; *To-do* and *Reserve* under Planning & Calendar; *Resales* and *Joint purchases* under Finance.
+- **Off means off:** the buttons and tabs disappear (also on the dashboard), a link to a tab of an off part falls back to the first tab, a separate page shows a tidy "this part is switched off" page, and the APIs refuse the actions of that part (HTTP 403, also for people who know the address). Calendar items of an off part (targets, reservations, e-mail and social posts) leave the shared calendar and the calendar feed, and guest links of the flyer editor stop working when Campaigns is off.
+- **Your data is kept:** nothing is deleted. Switch the part on again and everything is back. Bookings that are linked to a switched-off resale or joint purchase keep their link, even when you edit them.
+- **Dashboard order:** the standard buttons come first and the optional ones after them. The *Finance* card gets *Bookkeeping* and *Balance sheet* as standard buttons (*Overview* and *Balance sheet* open the same screen).
+- **Log:** IT Settings lists the latest changes: who, when, and which part went on or off.
+- **Later extras as loose files:** a new part arrives as its pages and APIs plus a small `modules/<id>.json` (name, explanation, dashboard buttons, card). It shows up in IT Settings with a checkbox, **off by default**, and a faulty module file is skipped and reported there. See `modules/README.txt`; pages and APIs of a new part protect themselves with one line (`module_bewaak_pagina('id')` or `module_bewaak_api('id')`).
+- New files: `lib_modules.php`, `api_modules.php`, `it_settings.php` and `modules/README.txt`; changed: `index.php`, `locations.php`, `print.php`, `finance.php`, `outreach.php` and one guard line in `api_locations.php`, `api_print.php`, `api_finance.php`, `api_outreach.php`, `api_reservations.php`, `api_mail_builder.php`, `mail_builder.php`, `api_social_planner.php`, `social_planner.php`, `flyer_editor.php`, `api_flyer_editor.php`, `campaign_statistics.php`, `api_campaign_statistics.php`, `api_monthly_targets.php` and `lib_monthly_targets.php`. The settings go to `data/modules.json` (and a small log to `data/modules_log.json`).
+
 ### 🎯 Monthly targets set by the chair
 
 The chair can now post a **monthly target**: the task of the month for the roles of their choice, for example *Target January for all PI liaisons: find 3 new locations where you may put flyers or hang a poster; find 1 existing location where you may give a presentation; …*

@@ -1,5 +1,8 @@
 <?php
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/lib_modules.php';
+// When the part is switched off (IT Settings), this API does not work.
+module_bewaak_api('campagnes');
 header('Content-Type: application/json; charset=utf-8');
 require_login();
 require_once __DIR__ . '/lib_mail.php';

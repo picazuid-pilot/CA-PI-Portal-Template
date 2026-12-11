@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/lib_modules.php';
 if (empty($_SESSION['user_id'])) {
     header('Location: login.php');
     exit;
@@ -39,8 +40,8 @@ $eigenUserId = $_SESSION['user_id'];
       <button class="secondary" onclick="toonView('balans')">Balans</button>
       <button class="secondary" onclick="toonView('boekhouding')">Boekhouding</button>
       <button class="secondary" onclick="toonView('aanvragen')">Declaraties &amp; aanvragen</button>
-      <button class="secondary" onclick="toonView('posten')">Doorverkopen</button>
-      <button class="secondary" onclick="toonView('reroutes')">Gezamenlijke inkoop</button>
+      <?php if (module_aan('doorverkopen')): ?><button class="secondary" onclick="toonView('posten')">Doorverkopen</button><?php endif; ?>
+      <?php if (module_aan('gezamenlijke_inkoop')): ?><button class="secondary" onclick="toonView('reroutes')">Gezamenlijke inkoop</button><?php endif; ?>
       <button class="secondary" onclick="toonView('bijlagen')">Bijlagen</button>
     </div>
     <div class="right">
@@ -277,8 +278,8 @@ $eigenUserId = $_SESSION['user_id'];
       <div>
         <select id="t-referentie-type" onchange="vulReferentieOpties()">
           <option value="">— geen referentie —</option>
-          <option value="reroute">Gezamenlijke inkoop (GI-...)</option>
-          <option value="post">Doorverkoop (DV-...)</option>
+          <?php if (module_aan('gezamenlijke_inkoop')): ?><option value="reroute">Gezamenlijke inkoop (GI-...)</option><?php endif; ?>
+          <?php if (module_aan('doorverkopen')): ?><option value="post">Doorverkoop (DV-...)</option><?php endif; ?>
           <option value="aanvraag">Declaratie/aanvraag (DC-.../BA-...)</option>
         </select>
       </div>
@@ -474,6 +475,9 @@ $eigenUserId = $_SESSION['user_id'];
 
 <script>
 const isFinancien = <?= $isFinancien ? 'true' : 'false' ?>;
+// Welke onderdelen aan staan (IT-Instellingen). Het tabblad van een uitgezet onderdeel valt terug op Balans.
+const MODULES = <?= modules_js() ?>;
+const VIEW_MODULE = { posten: 'doorverkopen', reroutes: 'gezamenlijke_inkoop' };
 const magVerifieren = <?= $magVerifieren ? 'true' : 'false' ?>;
 const standaardCategorieen = <?= json_encode(TRANSACTIE_CATEGORIEEN, JSON_UNESCAPED_UNICODE) ?>;
 const magDerving = <?= $magDerving ? 'true' : 'false' ?>;
@@ -491,6 +495,7 @@ let voorraadDataFin = [];
 let huidigeAfhandelPostId = null;
 
 function toonView(v) {
+  if (VIEW_MODULE[v] && !MODULES[VIEW_MODULE[v]]) v = 'balans';
   ['balans','boekhouding','aanvragen','posten','reroutes','bijlagen'].forEach(x => document.getElementById('view-' + x).style.display = x === v ? '' : 'none');
   if (v === 'bijlagen') laadBijlagenOverzicht();
 }
@@ -872,6 +877,11 @@ async function opslaanTransactie() {
     referentieType: document.getElementById('t-referentie-type').value,
     referentieId: document.getElementById('t-referentie-id').value,
   };
+  // Hangt de boeking al aan een uitgezet onderdeel (doorverkoop of gezamenlijke inkoop), dan sturen we de koppeling niet mee: de server laat haar dan ongemoeid.
+  const huidige = huidigeTransactieId ? transactiesData.find(x => x.id === huidigeTransactieId) : null;
+  if (huidige && ((huidige.gekoppeldeRerouteId && !MODULES.gezamenlijke_inkoop) || (huidige.gekoppeldePostId && !MODULES.doorverkopen))) {
+    delete body.referentieType; delete body.referentieId;
+  }
   if (!body.bedrag || !body.omschrijving.trim()) { alert('Bedrag en omschrijving zijn verplicht.'); return; }
   const url = huidigeTransactieId
     ? 'api_financien.php?action=transactie_update&id=' + encodeURIComponent(huidigeTransactieId)
@@ -1083,6 +1093,7 @@ if (declaratieCsvInput) {
 // ---- Relaties (debiteuren/crediteuren) ----------------------------------------------------
 
 async function laadRelaties() {
+  if (!MODULES.doorverkopen) return;
   const res = await fetch('api_financien.php?action=relatie_list');
   const data = await res.json();
   relatiesData = data.relaties;
@@ -1138,6 +1149,7 @@ async function laadVoorraadFin() {
 }
 
 async function laadPosten() {
+  if (!MODULES.doorverkopen) return;
   const res = await fetch('api_financien.php?action=post_list');
   const data = await res.json();
   postenData = data.posten;
@@ -1473,6 +1485,7 @@ let reroutesData = [];
 let huidigeRerouteId = null;
 
 async function laadReroutes() {
+  if (!MODULES.gezamenlijke_inkoop) return;
   const res = await fetch('api_financien.php?action=reroute_list');
   const data = await res.json();
   reroutesData = data.reroutes;

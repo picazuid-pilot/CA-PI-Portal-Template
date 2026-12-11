@@ -1,5 +1,8 @@
 <?php
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/lib_modules.php';
+// Staat het onderdeel uit (IT-Instellingen), dan werkt deze API niet.
+module_bewaak_api('reserveren');
 require_once __DIR__ . '/lib_reserveringen.php';
 header('Content-Type: application/json; charset=utf-8');
 require_login();

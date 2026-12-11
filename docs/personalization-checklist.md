@@ -22,6 +22,8 @@ A practical, in-order checklist for making this template your own. Everything he
 | `MAPTILER_KEY` | Without this, maps use a bare, unlabelled demo style. Create a free account at [cloud.maptiler.com](https://cloud.maptiler.com/) (100,000 map loads/month free) and paste your key here — the map immediately gets street names and place labels. |
 | `GEOCODING_COUNTRY_CODE` | Restricts address search (when adding a PI Location) to your country, using a 2-letter code (`us`, `gb`, `ca`, `au`, etc.). Leave blank to search worldwide — do this if your district spans multiple countries. |
 
+**Which parts does your district use?** Not a setting in `district.php`: once you can log in as IT, open *IT Settings* on the dashboard (the *Members and IT Settings* card) and untick the optional parts you do not need yet (Bulk import, Campaigns, Targets, Idea development, Orders, Suppliers & pricing, To-do, Reserve, Resales, Joint purchases). Everything is on by default; switching a part off only hides it, the data is kept, and you can switch it on again whenever the district is ready.
+
 ## 3. Email notifications (SMTP)
 
 Without this, the portal still works completely — notifications just stay inside the app (the message icon) instead of also arriving by email. If you'd like email too, here's how to find the settings for common providers.

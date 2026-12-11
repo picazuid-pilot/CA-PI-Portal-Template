@@ -1,5 +1,8 @@
 <?php
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/lib_modules.php';
+// Onderdelen die uit kunnen staan (IT-Instellingen): de acties van een uitgezet onderdeel werken dan niet.
+module_bewaak_acties(['todo_*' => 'todo']);
 require_once __DIR__ . '/lib_reserveringen.php';
 require_once __DIR__ . '/lib_mail.php';
 require_once __DIR__ . '/lib_social.php';
@@ -389,7 +392,7 @@ switch ($action) {
         }
 
         // Reserveringen van promotiemiddelen staan als alleen-lezen punten in de agenda, één per dag.
-        foreach (reserveringen_actief() as $r) {
+        foreach (module_aan('reserveren') ? reserveringen_actief() : [] as $r) {
             foreach (reservering_dagen($r) as $dag) {
                 $out[] = [
                     'id' => 'res-' . $r['id'] . '-' . $dag, 'titel' => 'Gereserveerd: ' . $r['aantal'] . 'x ' . $r['itemNaam'],
@@ -401,7 +404,7 @@ switch ($action) {
             }
         }
         // E-mailcampagnes met een uitvoerdatum staan als alleen-lezen punt in de agenda (de datum wijzig je in de mailbouwer).
-        foreach (mail_alle() as $mc) {
+        foreach (module_aan('campagnes') ? mail_alle() : [] as $mc) {
             if (($mc['uitvoerDatum'] ?? '') === '') continue;
             $st = $mc['status'] ?? 'concept';
             $out[] = [
@@ -413,7 +416,7 @@ switch ($action) {
             ];
         }
         // Social posts met een uitvoerdatum staan als alleen-lezen punt in de agenda (de datum wijzig je in de social planner).
-        foreach (social_alle() as $sp) {
+        foreach (module_aan('campagnes') ? social_alle() : [] as $sp) {
             if (($sp['uitvoerDatum'] ?? '') === '' || ($sp['status'] ?? '') === 'ingetrokken') continue;
             $nets = implode(', ', social_netwerknamen($sp));
             $out[] = [

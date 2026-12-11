@@ -1,5 +1,8 @@
 <?php
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/lib_modules.php';
+// Parts that can be switched off (IT Settings): the actions of a part that is off do not work.
+module_bewaak_acties(['todo_*' => 'todo']);
 require_once __DIR__ . '/lib_reservations.php';
 require_once __DIR__ . '/lib_mail.php';
 require_once __DIR__ . '/lib_social.php';
@@ -390,7 +393,7 @@ switch ($action) {
         }
 
         // Reservations of promotional items appear as read-only entries in the calendar, one per day.
-        foreach (reserveringen_actief() as $r) {
+        foreach (module_aan('reserveren') ? reserveringen_actief() : [] as $r) {
             foreach (reservering_dagen($r) as $dag) {
                 $out[] = [
                     'id' => 'res-' . $r['id'] . '-' . $dag, 'titel' => 'Reserved: ' . $r['aantal'] . 'x ' . $r['itemNaam'],
@@ -402,7 +405,7 @@ switch ($action) {
             }
         }
         // Email campaigns with a send date appear as a read-only item in the agenda (change the date in the email builder).
-        foreach (mail_alle() as $mc) {
+        foreach (module_aan('campagnes') ? mail_alle() : [] as $mc) {
             if (($mc['uitvoerDatum'] ?? '') === '') continue;
             $st = $mc['status'] ?? 'concept';
             $out[] = [
@@ -414,7 +417,7 @@ switch ($action) {
             ];
         }
         // Social posts with a date appear as a read-only item in the agenda (change the date in the social planner).
-        foreach (social_alle() as $sp) {
+        foreach (module_aan('campagnes') ? social_alle() : [] as $sp) {
             if (($sp['uitvoerDatum'] ?? '') === '' || ($sp['status'] ?? '') === 'ingetrokken') continue;
             $nets = implode(', ', social_netwerknamen($sp));
             $out[] = [

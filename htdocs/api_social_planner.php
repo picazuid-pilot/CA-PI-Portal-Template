@@ -1,5 +1,7 @@
 <?php
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/lib_modules.php';
+module_bewaak_api('campagnes'); // Guard: when the part is switched off (IT Settings), this API does not work.
 header('Content-Type: application/json; charset=utf-8');
 require_login();
 require_once __DIR__ . '/lib_social.php';

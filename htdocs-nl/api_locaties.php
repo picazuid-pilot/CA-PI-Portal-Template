@@ -1,5 +1,8 @@
 <?php
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/lib_modules.php';
+// Onderdelen die uit kunnen staan (IT-Instellingen): de acties van een uitgezet onderdeel werken dan niet.
+module_bewaak_acties(['bulk_import' => 'bulk', 'campaign_*' => 'campagnes', 'target_*' => 'targets', 'idee_*' => 'ideeen', 'materiaal_*' => 'campagnes|targets|ideeen']);
 header('Content-Type: application/json; charset=utf-8');
 require_login();
 require_once __DIR__ . '/lib_opslag.php';

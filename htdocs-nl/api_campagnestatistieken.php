@@ -1,6 +1,8 @@
 <?php
 // Statistieken en logboek van online campagnes (alleen voorzitter, IT en Coördinator Social Media).
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/lib_modules.php';
+module_bewaak_api('campagnes'); // Bewaker: staat het onderdeel uit (IT-Instellingen), dan werkt deze API niet.
 header('Content-Type: application/json; charset=utf-8');
 require_login();
 require_once __DIR__ . '/lib_mail.php';

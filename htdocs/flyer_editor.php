@@ -1,13 +1,15 @@
 <?php
 require __DIR__ . '/config.php';
 require_once __DIR__ . '/lib_flyer.php';
+require_once __DIR__ . '/lib_modules.php';
+if (!isset($_GET['gast'])) module_bewaak_pagina('campagnes'); // Guard: when the part is switched off (IT Settings), this page does not open.
 // Guest mode: no session needed. Without a valid link a neutral error page, without revealing why (unknown, expired or revoked).
 $gastToken = '';
 if (isset($_GET['gast'])) {
     header('Referrer-Policy: no-referrer');
     header('X-Robots-Tag: noindex, nofollow');
     header('Cache-Control: no-store');
-    [$gastRec, $gastCode] = flyer_gast_controle((string)$_GET['gast']);
+    [$gastRec, $gastCode] = module_aan('campagnes') ? flyer_gast_controle((string)$_GET['gast']) : [null, 403]; // When Campaigns is switched off the guest links stop working too: a guest sees the same neutral message as for an invalid link, and the link use is not even counted.
     if (!$gastRec) {
         http_response_code($gastCode === 429 ? 429 : 403);
 ?><!DOCTYPE html>

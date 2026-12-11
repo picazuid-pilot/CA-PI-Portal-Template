@@ -1,5 +1,7 @@
 <?php
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/lib_modules.php';
+module_bewaak_pagina('campagnes'); // Guard: when the part is switched off (IT Settings), this page does not open.
 if (empty($_SESSION['user_id'])) {
     header('Location: login.php');
     exit;

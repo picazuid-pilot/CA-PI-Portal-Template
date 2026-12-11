@@ -1,5 +1,8 @@
 <?php
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/lib_modules.php';
+// Onderdelen die uit kunnen staan (IT-Instellingen): de acties van een uitgezet onderdeel werken dan niet.
+module_bewaak_acties(['post_*' => 'doorverkopen', 'relatie_*' => 'doorverkopen', 'export_posten_csv' => 'doorverkopen', 'reroute_*' => 'gezamenlijke_inkoop']);
 require __DIR__ . '/lib_drive.php';
 require __DIR__ . '/lib_kdrive.php';
 require_login();

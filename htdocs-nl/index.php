@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/lib_modules.php';
 if (empty($_SESSION['user_id'])) {
     header('Location: login.php');
     exit;
@@ -28,21 +29,15 @@ if (empty($_SESSION['user_id'])) {
       <div class="sub-buttons">
         <a class="sub-btn" href="locaties.php">Klantenbestand</a>
         <a class="sub-btn" href="locaties.php?nieuw=1">Nieuwe locatie</a>
-        <a class="sub-btn" href="locaties.php?tab=bulk">Bulk-import</a>
-        <a class="sub-btn" href="locaties.php?tab=campagnes">Campagnes</a>
-        <a class="sub-btn" href="locaties.php?tab=targets">Targets</a>
-        <a class="sub-btn" href="locaties.php?tab=campagne_ideeen">Ideeontwikkeling</a>
-      </div>
+<?= module_dashboard_knoppen('locaties') ?>      </div>
     </div>
 
     <div class="category-card">
       <h3>📦 Drukwerk</h3>
       <div class="sub-buttons">
         <a class="sub-btn" href="drukwerk.php?tab=voorraad">Voorraad</a>
-        <a class="sub-btn" href="drukwerk.php?tab=bestellingen">Bestellingen</a>
         <a class="sub-btn" href="drukwerk.php?tab=aanvragen">Aanvraag indienen</a>
-        <a class="sub-btn" href="drukwerk.php?tab=leveranciers">Leveranciers &amp; prijzen</a>
-      </div>
+<?= module_dashboard_knoppen('drukwerk') ?>      </div>
     </div>
 
     <div class="category-card">
@@ -50,9 +45,7 @@ if (empty($_SESSION['user_id'])) {
       <div class="sub-buttons">
         <a class="sub-btn" href="voorlichting.php?tab=agenda">Gezamenlijke agenda</a>
         <a class="sub-btn" href="voorlichting.php?tab=voorlichting">Voorlichting</a>
-        <a class="sub-btn" href="voorlichting.php?tab=todo">To-Do</a>
-        <a class="sub-btn" href="voorlichting.php?tab=reserveren">Reserveren</a>
-      </div>
+<?= module_dashboard_knoppen('planning') ?>      </div>
     </div>
 
     <div class="category-card">
@@ -60,7 +53,10 @@ if (empty($_SESSION['user_id'])) {
       <div class="sub-buttons">
         <a class="sub-btn" href="financien.php?tab=balans">Overzicht</a>
         <a class="sub-btn" href="financien.php?tab=aanvragen">Declaratie indienen</a>
-      </div>
+        <a class="sub-btn" href="financien.php?tab=boekhouding">Boekhouding</a>
+        <a class="sub-btn" href="financien.php?tab=balans">Balans</a>
+        <a class="sub-btn" href="financien.php?tab=bijlagen">Bijlagen</a>
+<?= module_dashboard_knoppen('financien') ?>      </div>
     </div>
 
     <div class="category-card">
@@ -68,22 +64,26 @@ if (empty($_SESSION['user_id'])) {
       <div class="sub-buttons">
         <a class="sub-btn" href="drive_database.php">Bestanden</a>
         <a class="sub-btn" href="notulen_agenda.php">Notulen &amp; Agenda's</a>
-      </div>
+<?= module_dashboard_knoppen('drive') ?>      </div>
     </div>
 
     <div class="category-card">
-      <h3>👥 Leden</h3>
+      <h3><?= (heeft_vaste_it() && !is_demo_gebruiker()) ? '👥 Leden en IT-Instellingen' : '👥 Leden' ?></h3>
       <div class="sub-buttons">
         <a class="sub-btn" href="ledenoverzicht.php">Profielen</a>
-        <a class="sub-btn" href="committee_rollen.php">Committee service rollen</a>
+        <a class="sub-btn" href="committee_rollen.php">Comité service rollen</a>
         <?php if (heeft_rol(['admin', 'voorzitter'])): ?>
         <a class="sub-btn" href="ledenbeheer.php">Ledenbeheer</a>
         <?php else: ?>
         <button disabled title="Alleen voor IT en voorzitter">Ledenbeheer</button>
         <?php endif; ?>
-      </div>
+        <?php if (heeft_vaste_it() && !is_demo_gebruiker()): ?>
+        <a class="sub-btn" href="it_instellingen.php">IT-Instellingen</a>
+        <?php endif; ?>
+<?= module_dashboard_knoppen('leden') ?>      </div>
     </div>
 
+<?= module_dashboard_extra_kaarten() ?>
   </div>
 
   <div class="card" style="margin-bottom:20px;">

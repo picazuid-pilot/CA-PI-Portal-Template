@@ -4,17 +4,19 @@ require __DIR__ . '/config.php';
 header('Content-Type: application/json; charset=utf-8');
 require_once __DIR__ . '/lib_mail.php';
 require_once __DIR__ . '/lib_flyer.php';
+require_once __DIR__ . '/lib_modules.php';
 
 $action = $_GET['action'] ?? '';
 // Guest links: people outside the committee can use the flyer editor without an account. The link holds a secret (128 random bits); the server stores only its hash, so a leak of data/ yields no working links. A guest can do nothing but fetch logos and Pixabay images; the design stays in the guest's browser.
 $gast = null;
 if (isset($_GET['gast'])) {
     header('Cache-Control: no-store');
-    [$gast, $gastCode] = flyer_gast_controle((string)$_GET['gast']);
+    [$gast, $gastCode] = module_aan('campagnes') ? flyer_gast_controle((string)$_GET['gast']) : [null, 403]; // When Campaigns is switched off the guest links stop working too: a guest sees the same neutral message as for an invalid link, and the link use is not even counted.
     if (!$gast) respond(['error' => 'This guest link is not (or no longer) valid.'], $gastCode === 429 ? 429 : 403);
     if (!in_array($action, FLYER_GAST_ACTIES, true)) respond(['error' => 'This is not possible with a guest link.'], 403);
 } else {
     require_login();
+    module_bewaak_api('campagnes'); // Guard: when the part is switched off (IT Settings), this API does not work.
 }
 $wie = $gast ? 'g' . substr($gast['hash'], 0, 12) : current_user_slug();      // Counter key for the limits: the logged-in user, or the guest link (only part of its hash)
 

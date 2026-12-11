@@ -20,7 +20,7 @@ $rollen = $aangepast ?: standaard_commissie_rollen();
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Committee Service Rollen — <?= htmlspecialchars(DISTRICT_NAME) ?></title>
+<title>Comité Service Rollen — <?= htmlspecialchars(DISTRICT_NAME) ?></title>
 <link rel="stylesheet" href="style.css.php" />
 <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
@@ -30,7 +30,7 @@ $rollen = $aangepast ?: standaard_commissie_rollen();
 <div class="container">
 
   <div class="toolbar">
-    <strong>Committee Service Rollen</strong>
+    <strong>Comité Service Rollen</strong>
     <?php if ($isAdmin): ?>
     <button class="secondary" style="color:#c9432f; border-color:#c9432f;" onclick="resetNaarStandaard()">↺ Reset naar standaardwaarden</button>
     <?php endif; ?>
@@ -122,7 +122,7 @@ async function rolOpslaan() {
 }
 
 async function resetNaarStandaard() {
-  if (!confirm('Alle Committee Service Rollen terugzetten naar de standaard (handboek-)inhoud? Eigen aanpassingen gaan dan verloren.')) return;
+  if (!confirm('Alle Comité Service Rollen terugzetten naar de standaard (handboek-)inhoud? Eigen aanpassingen gaan dan verloren.')) return;
   await fetch('api_commissie_rollen.php?action=reset', { method: 'POST', credentials: 'same-origin' });
   location.reload();
 }

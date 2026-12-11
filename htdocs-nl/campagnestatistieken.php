@@ -1,5 +1,7 @@
 <?php
 require __DIR__ . '/config.php';
+require_once __DIR__ . '/lib_modules.php';
+module_bewaak_pagina('campagnes'); // Bewaker: staat het onderdeel uit (IT-Instellingen), dan opent deze pagina niet.
 if (empty($_SESSION['user_id'])) {
     header('Location: login.php');
     exit;
