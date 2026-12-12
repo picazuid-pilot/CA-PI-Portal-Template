@@ -30,7 +30,7 @@ Screenshots from the Dutch Portal:
 
 Video's from the English Portal (offline installation):
 
-[![Flyer-Creator](https://img.youtube.com/vi/qDnl0q6-w2M/0.jpg)](https://www.youtube.com/watch?v=qDnl0q6-w2M)
+[![Flyer-Creator](https://img.youtube.com/vi/e4iQ2eGHpRA/0.jpg)](https://www.youtube.com/watch?v=e4iQ2eGHpRA)
 
 Video's from the Dutch Portal:
 
