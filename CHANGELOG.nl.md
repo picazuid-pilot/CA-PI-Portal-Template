@@ -4,6 +4,15 @@ De belangrijkste updates van het PI Werkportaal-sjabloon, nieuwste bovenaan. All
 
 ## December 2026
 
+### 📦 Pakbonnen en een picklijst voor drukwerkaanvragen
+
+Voor wie de drukwerkaanvragen pickt en inpakt (Drukwerk → *Aanvragen*).
+
+- **Pakbon:** klik op een aanvraag (of ga er met Tab naartoe en druk op Enter) voor een printbare pakbon: aanvraagnummer, datum, status, aanvrager (bij een externe aanvraag ook instantie, e-mail en telefoon), het afleveradres groot, elk item met aantal en gewicht (bijvoorbeeld 100 folders à 500 g per 100 = 500 g), het totaalgewicht, een afvinkvakje per regel, de toelichting van de aanvrager en de opmerking van de coördinator, en lijnen voor "ingepakt door" en "ontvangen door". *Afdrukken* drukt alleen de pakbon af, op A4. De knoppen in de rij (*Beoordelen*, *Corrigeren*, *Verwijderen*) werken zoals altijd.
+- **Picklijst:** de nieuwe knop *🖨 Picklijst* neemt meerdere aanvragen tegelijk. Vink de aanvragen aan (goedgekeurde van de afgelopen 30 dagen staan al aangevinkt; knoppen *Alle goedgekeurde*, *Alle open* en *Niets*). Pagina 1 telt alle items op met totaal aantal, gewicht en voor wie, in de volgorde van de voorraadlijst zodat je de planken één keer afloopt, plus een lijst van de aanvragen met hun afleveradres. Daarna volgt per aanvraag een pakbon op een eigen pagina (uit te zetten). Eén printopdracht voor alles.
+- Gewichten komen uit de voorraadlijst (*Gewicht* en *per hoeveel stuks*); items zonder bekend gewicht staan er met — en het totaal meldt hoeveel er ontbreken.
+- Gewijzigd: alleen `drukwerk.php`.
+
 ### 📥 Bulk-import: Excel, OpenDocument en gewoon ja/nee
 
 Het tabblad *Bulk-import* bij PI Locaties neemt nu meer dan CSV aan.

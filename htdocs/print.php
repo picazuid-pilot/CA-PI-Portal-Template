@@ -54,6 +54,7 @@ $isCoordinator = heeft_rol(['admin', 'coordinator_distribution']);
     <div class="toolbar">
       <strong>Print requests</strong>
       <div class="right">
+        <button class="secondary" onclick="openPicklijst()">🖨 Pick list</button>
         <button class="secondary" onclick="kopieerExterneLink()">🔗 Copy external order link</button>
         <button class="primary" onclick="openAanvraagForm()">+ Submit request</button>
       </div>
@@ -660,14 +661,279 @@ async function verwijderVoorraad(id) {
 
 // ---- Requests ----------------------------------------------------
 
+// ---- Packing slip: click a request for a printable overview ----------------------
+let aanvragenData = [];
+const DISTRICT_NAAM_PAKBON = <?= json_encode(DISTRICT_NAME, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+const PB = {
+  picklijst: 'Pick list', picklijstUitleg: 'Tick the requests you are getting ready now. The pick list adds up all items; after it comes one packing slip per request, each on its own page.',
+  metPakbonnen: 'Add a packing slip per request', alleGoedgekeurd: 'All approved', alleOpen: 'All open', niets: 'None',
+  geenGekozen: 'Pick at least one request above.', verdeling: 'For', totaalAantal: 'Total', aanvragen: 'requests', aanvraag1: 'request',
+  inDezeLijst: 'Requests in this pick list', geenAdresKort: 'no address', gekozen: 'selected', items: 'items',
+  taal: 'en-GB', pakbon: 'Packing slip', afdrukken: 'Print', sluiten: 'Close', drukwerkaanvraag: 'Print request', portaal: 'PI Work Portal',
+  aanvrager: 'Requested by', afleveradres: 'Delivery address', geenAdres: 'No delivery address given (pick-up or by arrangement).',
+  externeAanvraag: 'External request (via the order link)', email: 'Email', telefoon: 'Phone',
+  aanvraagNr: 'Request no.', aangevraagdOp: 'Requested on', status: 'Status', behandeld: 'Handled', pakket: 'Package',
+  statussen: { open: 'open (not approved yet)', goedgekeurd: 'approved', afgewezen: 'rejected' },
+  item: 'Item', aantal: 'Quantity', gewicht: 'Weight', ingepakt: 'Packed', totaal: 'Total', regel: 'line', regels: 'lines',
+  per: 'per', stuks: 'pcs', nietInVoorraad: 'not in the stock list',
+  onbekendNoot: (n) => n === 1 ? 'The weight of 1 item is unknown; the total weight excludes that item.' : 'The weight of ' + n + ' items is unknown; the total weight excludes those items.',
+  toelichting: 'Note from the requester', opmerkingCoord: 'Coordinator comment',
+  ingepaktDoor: 'Packed by / date', ontvangenDoor: 'Received by / signature', afgedrukt: 'Printed on', klik: 'Click for the packing slip (printable overview)',
+};
+
+(function pakbonOpzet() {
+  const css = document.createElement('style');
+  css.textContent = `
+    #aanvragen-body tr.aanvraag-rij { cursor: pointer; }
+    #aanvragen-body tr.aanvraag-rij:hover td, #aanvragen-body tr.aanvraag-rij:focus td { background: var(--primary-light-95); }
+    #aanvragen-body tr.aanvraag-rij:focus { outline: 2px solid var(--primary); outline-offset: -2px; }
+    #modal-pakbon .modal { max-width: 820px; max-height: 92vh; overflow: auto; }
+    .pakbon { color: #000; font-size: 13.5px; line-height: 1.45; }
+    .pakbon-kop { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 14px; }
+    .pakbon-kop h1 { margin: 0; font-size: 26px; letter-spacing: .5px; color: #000; }
+    .pakbon-kop .rechts { text-align: right; font-size: 13px; }
+    .pakbon-blokken { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; margin-bottom: 14px; }
+    .pakbon-blok h3 { margin: 0 0 4px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .6px; color: #555; }
+    .pakbon-blok .adres { white-space: pre-wrap; font-size: 15px; font-weight: 600; }
+    .pakbon-gegevens { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 13px; }
+    .pakbon-gegevens td { padding: 3px 8px 3px 0; border: none; vertical-align: top; }
+    .pakbon-gegevens td:first-child { color: #555; width: 150px; white-space: nowrap; }
+    .pakbon-items { width: 100%; border-collapse: collapse; margin: 4px 0 14px; }
+    .pakbon-items th, .pakbon-items td { border: 1px solid #999; padding: 6px 8px; text-align: left; vertical-align: top; }
+    .pakbon-items th { background: #eee; font-size: 12px; }
+    .pakbon-items .getal { text-align: right; white-space: nowrap; }
+    .pakbon-items .vink { width: 26px; text-align: center; font-size: 16px; }
+    .pakbon-items tfoot td { font-weight: 700; background: #f6f6f6; }
+    .pakbon-items .klein { color: #555; font-size: 11.5px; font-weight: 400; }
+    .pakbon-noot { font-size: 12px; color: #555; margin: -8px 0 14px; }
+    .pakbon-tekst { white-space: pre-wrap; margin: 0 0 12px; }
+    .pakbon-handtekening { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 26px; font-size: 13px; }
+    .pakbon-handtekening div { border-top: 1px solid #000; padding-top: 4px; }
+    .pakbon-voet { margin-top: 18px; font-size: 11px; color: #777; }
+    .pakbon-pagina + .pakbon-pagina { margin-top: 28px; padding-top: 20px; border-top: 3px dashed #bbb; }
+    .pakbon-knoppen { display: flex; gap: 8px; justify-content: flex-end; margin-bottom: 14px; }
+    @media print {
+      @page { margin: 14mm; }
+      body.pakbon-open > *:not(#modal-pakbon) { display: none !important; }
+      body.pakbon-open { background: #fff !important; }
+      body.pakbon-open #modal-pakbon { position: static !important; display: block !important; background: none !important; padding: 0 !important; }
+      body.pakbon-open #modal-pakbon .modal { max-width: none; max-height: none; overflow: visible; box-shadow: none; padding: 0; border-radius: 0; }
+      body.pakbon-open .pakbon-knoppen, body.pakbon-open .pakbon-knoppen-blok { display: none !important; }
+      .pakbon-pagina + .pakbon-pagina { break-before: page; page-break-before: always; }
+      .pakbon-items tr { page-break-inside: avoid; }
+      .pakbon-items th, .pakbon-items tfoot td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }`;
+  document.head.appendChild(css);
+  const m = document.createElement('div');
+  m.id = 'modal-pakbon'; m.className = 'modal-backdrop'; m.style.display = 'none';
+  m.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${PB.pakbon}">
+    <div class="pakbon-knoppen">
+      <button class="primary" type="button" id="pakbon-print">🖨 ${PB.afdrukken}</button>
+      <button class="secondary" type="button" id="pakbon-sluit">${PB.sluiten}</button>
+    </div>
+    <div id="pakbon-keuze" class="pakbon-knoppen-blok" style="display:none; margin-bottom:14px;"></div>
+    <div id="pakbon-inhoud" class="pakbon"></div>
+  </div>`;
+  document.body.appendChild(m);
+  m.addEventListener('click', (e) => { if (e.target === m) sluitPakbon(); });
+  document.getElementById('pakbon-sluit').addEventListener('click', sluitPakbon);
+  document.getElementById('pakbon-print').addEventListener('click', () => window.print());
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && m.style.display !== 'none') sluitPakbon(); });
+  const body = document.getElementById('aanvragen-body');
+  const kies = (e) => {
+    if (e.target.closest('button, a, input, select, textarea')) return;
+    const tr = e.target.closest('tr.aanvraag-rij');
+    if (tr) openPakbon(tr.dataset.id);
+  };
+  body.addEventListener('click', (e) => { if (!window.getSelection || !String(window.getSelection())) kies(e); });
+  body.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('tr.aanvraag-rij')) { e.preventDefault(); kies(e); } });
+})();
+
+function sluitPakbon() {
+  document.getElementById('modal-pakbon').style.display = 'none';
+  document.body.classList.remove('pakbon-open');
+}
+
+// Weight on the packing slip: below 1 kg with one decimal (2.5 g), above that like formatGewicht (1.25 kg).
+function pakbonGewicht(gram) {
+  if (gram === null || gram === undefined) return '—';
+  if (gram > 0 && gram < 1000) return gram.toLocaleString(PB.taal, { maximumFractionDigits: 1 }) + ' g';
+  return formatGewicht(gram);
+}
+
+function pakbonHtml(a) {
+  const e = escapeHtml;
+  let totaalStuks = 0, totaalGram = 0, onbekend = 0;
+  const regels = a.items.map((it, i) => {
+    const v = voorraadData.find(x => x.naam.toLowerCase() === String(it.naam).toLowerCase());
+    const perStuk = v ? gewichtPerStukVan(v) : null;
+    const gram = perStuk !== null ? perStuk * it.aantal : null;
+    totaalStuks += Number(it.aantal) || 0;
+    if (gram !== null) totaalGram += gram; else onbekend++;
+    const basis = v && perStuk !== null ? `<div class="klein">${e(pakbonGewicht(v.gewicht))} ${PB.per} ${e(String(v.gewichtPerAantal || 1))} ${PB.stuks}</div>` : '';
+    return `<tr><td class="getal">${i + 1}</td><td>${e(it.naam)}${v ? '' : ` <span class="klein">(${PB.nietInVoorraad})</span>`}</td>
+      <td class="getal">${e(String(it.aantal))}</td><td class="getal">${gram !== null ? e(pakbonGewicht(gram)) : '—'}${basis}</td><td class="vink">☐</td></tr>`;
+  }).join('');
+  const isExtern = !!a.extern;
+  const aanvrager = `<div style="font-weight:600; font-size:15px;">${e(a.aanvragerNaam || '—')}</div>` +
+    (isExtern ? `<div>${PB.externeAanvraag}</div>` : '') +
+    (a.contactEmail ? `<div>${PB.email}: ${e(a.contactEmail)}</div>` : '') +
+    (a.contactTelefoon ? `<div>${PB.telefoon}: ${e(a.contactTelefoon)}</div>` : '');
+  const adres = (a.afleveradres || '').trim()
+    ? `<div class="adres">${e(a.afleveradres.trim())}</div>`
+    : `<div style="color:#555;">${PB.geenAdres}</div>`;
+  const gegevens = [
+    [PB.aanvraagNr, e(String(a.id).slice(0, 8).toUpperCase())],
+    [PB.aangevraagdOp, e(formatDatum(a.aangemaaktOp))],
+    [PB.status, e(PB.statussen[a.status] || a.status)],
+    a.behandeldOp ? [PB.behandeld, e(formatDatum(a.behandeldOp)) + (a.behandeldDoor ? ' — ' + e(a.behandeldDoor) : '')] : null,
+    a.pakket ? [PB.pakket, e(a.pakket)] : null,
+  ].filter(Boolean).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+  const gewichtTotaal = totaalGram > 0 ? pakbonGewicht(totaalGram) + (onbekend ? ' *' : '') : '—';
+  const noot = onbekend ? `<p class="pakbon-noot">* ${PB.onbekendNoot(onbekend)}</p>` : '';
+  const vandaag = formatDatum(Date.now());
+  return `
+    <div class="pakbon-kop">
+      <div><h1>${PB.pakbon}</h1><div>${PB.drukwerkaanvraag}${a.status !== 'goedgekeurd' ? ` — <strong>${e(PB.statussen[a.status] || a.status)}</strong>` : ''}</div></div>
+      <div class="rechts"><strong>${PB.portaal}</strong><br>${e(DISTRICT_NAAM_PAKBON)}<br>${PB.aanvraagNr} ${e(String(a.id).slice(0, 8).toUpperCase())}</div>
+    </div>
+    <div class="pakbon-blokken">
+      <div class="pakbon-blok"><h3>${PB.aanvrager}</h3>${aanvrager}</div>
+      <div class="pakbon-blok"><h3>${PB.afleveradres}</h3>${adres}</div>
+    </div>
+    <table class="pakbon-gegevens">${gegevens}</table>
+    <table class="pakbon-items">
+      <thead><tr><th class="getal">#</th><th>${PB.item}</th><th class="getal">${PB.aantal}</th><th class="getal">${PB.gewicht}</th><th class="vink" title="${PB.ingepakt}">✓</th></tr></thead>
+      <tbody>${regels}</tbody>
+      <tfoot><tr><td></td><td>${PB.totaal} (${a.items.length} ${a.items.length === 1 ? PB.regel : PB.regels})</td><td class="getal">${e(String(totaalStuks))}</td><td class="getal">${e(gewichtTotaal)}</td><td></td></tr></tfoot>
+    </table>
+    ${noot}
+    ${a.reden ? `<h3 style="font-size:12px; margin:0 0 3px; color:#555; text-transform:uppercase; letter-spacing:.6px;">${PB.toelichting}</h3><p class="pakbon-tekst">${e(a.reden)}</p>` : ''}
+    ${a.opmerkingCoordinator ? `<h3 style="font-size:12px; margin:0 0 3px; color:#555; text-transform:uppercase; letter-spacing:.6px;">${PB.opmerkingCoord}</h3><p class="pakbon-tekst">${e(a.opmerkingCoordinator)}</p>` : ''}
+    <div class="pakbon-handtekening">
+      <div>${PB.ingepaktDoor}</div>
+      <div>${PB.ontvangenDoor}</div>
+    </div>
+    <div class="pakbon-voet">${PB.afgedrukt} ${e(vandaag)} — ${PB.portaal}, ${e(DISTRICT_NAAM_PAKBON)}</div>`;
+}
+
+async function openPakbon(id) {
+  const a = aanvragenData.find(x => x.id === id);
+  if (!a) return;
+  if (!voorraadData.length) { try { await laadVoorraad(); } catch (e) {} }
+  document.getElementById('pakbon-keuze').style.display = 'none';
+  document.getElementById('pakbon-print').disabled = false;
+  document.getElementById('pakbon-inhoud').innerHTML = pakbonHtml(a);
+  document.getElementById('modal-pakbon').style.display = 'flex';
+  document.body.classList.add('pakbon-open');
+  document.getElementById('pakbon-print').focus();
+}
+
+// ---- Picklijst: meerdere aanvragen tegelijk picken, met een pakbon per aanvraag ----------------------
+let pickGekozen = new Set();
+let pickMetPakbonnen = true;
+function pickGewicht(items) {   // { gram, onbekend } voor een lijst {naam, aantal}
+  let gram = 0, onbekend = 0;
+  items.forEach(it => {
+    const v = voorraadData.find(x => x.naam.toLowerCase() === String(it.naam).toLowerCase());
+    const per = v ? gewichtPerStukVan(v) : null;
+    if (per !== null) gram += per * it.aantal; else onbekend++;
+  });
+  return { gram, onbekend };
+}
+async function openPicklijst() {
+  if (!voorraadData.length) { try { await laadVoorraad(); } catch (e) {} }
+  // Standaard aangevinkt: goedgekeurde aanvragen van de afgelopen 30 dagen.
+  const grens = Date.now() - 30 * 86400000;
+  pickGekozen = new Set(aanvragenData.filter(a => a.status === 'goedgekeurd' && a.aangemaaktOp >= grens).map(a => a.id));
+  document.getElementById('pakbon-keuze').style.display = '';
+  tekenPickKeuze();
+  tekenPicklijst();
+  document.getElementById('modal-pakbon').style.display = 'flex';
+  document.body.classList.add('pakbon-open');
+}
+function tekenPickKeuze() {
+  const e = escapeHtml;
+  const lijst = aanvragenData.filter(a => a.status !== 'afgewezen');
+  document.getElementById('pakbon-keuze').innerHTML = `
+    <p style="margin:0 0 8px; font-size:13px; color:var(--grey);">${PB.picklijstUitleg}</p>
+    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+      <button type="button" class="secondary" data-pick="goedgekeurd">${PB.alleGoedgekeurd}</button>
+      <button type="button" class="secondary" data-pick="open">${PB.alleOpen}</button>
+      <button type="button" class="secondary" data-pick="niets">${PB.niets}</button>
+      <label style="margin:0 0 0 auto; display:flex; align-items:center; gap:6px; font-size:13px;"><input type="checkbox" id="pick-pakbonnen" ${pickMetPakbonnen ? 'checked' : ''} style="width:auto;"> ${PB.metPakbonnen}</label>
+    </div>
+    <div style="max-height:190px; overflow:auto; border:1px solid var(--border); border-radius:8px; padding:4px 8px;">
+      ${lijst.map(a => `<label style="display:flex; gap:8px; align-items:baseline; margin:0; padding:4px 0; font-size:13px; font-weight:400; border-bottom:1px solid var(--border);">
+        <input type="checkbox" data-id="${e(a.id)}" ${pickGekozen.has(a.id) ? 'checked' : ''} style="width:auto;">
+        <span style="white-space:nowrap;">${e(formatDatum(a.aangemaaktOp))}</span>
+        <strong style="font-weight:600;">${e(a.aanvragerNaam || '—')}</strong>
+        <span style="color:var(--grey);">${a.items.length} ${PB.items} · ${e(PB.statussen[a.status] || a.status)}</span></label>`).join('') || `<p style="color:var(--grey); font-size:13px;">—</p>`}
+    </div>`;
+  const k = document.getElementById('pakbon-keuze');
+  k.querySelectorAll('input[data-id]').forEach(cb => cb.addEventListener('change', () => { cb.checked ? pickGekozen.add(cb.dataset.id) : pickGekozen.delete(cb.dataset.id); tekenPicklijst(); }));
+  k.querySelectorAll('button[data-pick]').forEach(bt => bt.addEventListener('click', () => {
+    const w = bt.dataset.pick;
+    pickGekozen = new Set(w === 'niets' ? [] : lijst.filter(a => a.status === w).map(a => a.id));
+    tekenPickKeuze(); tekenPicklijst();
+  }));
+  document.getElementById('pick-pakbonnen').addEventListener('change', (ev) => { pickMetPakbonnen = ev.target.checked; tekenPicklijst(); });
+}
+function tekenPicklijst() {
+  const e = escapeHtml;
+  const gekozen = aanvragenData.filter(a => pickGekozen.has(a.id)).sort((x, y) => x.aangemaaktOp - y.aangemaaktOp);
+  const doel = document.getElementById('pakbon-inhoud');
+  document.getElementById('pakbon-print').disabled = !gekozen.length;
+  if (!gekozen.length) { doel.innerHTML = `<p style="color:var(--grey);">${PB.geenGekozen}</p>`; return; }
+  // Items optellen; volgorde = volgorde van de voorraadlijst (zo loop je de planken af), onbekende items achteraan.
+  const per = new Map();
+  gekozen.forEach(a => a.items.forEach(it => {
+    const sleutel = String(it.naam).toLowerCase();
+    if (!per.has(sleutel)) per.set(sleutel, { naam: it.naam, aantal: 0, voor: [] });
+    const r = per.get(sleutel); r.aantal += Number(it.aantal) || 0; r.voor.push([a.aanvragerNaam || '—', it.aantal]);
+  }));
+  const plek = (n) => { const i = voorraadData.findIndex(v => v.naam.toLowerCase() === n); return i < 0 ? 1e9 : i; };
+  const regels = [...per.entries()].sort((x, y) => plek(x[0]) - plek(y[0]) || x[1].naam.localeCompare(y[1].naam)).map(x => x[1]);
+  let stuks = 0;
+  const rijen = regels.map((r, i) => {
+    const g = pickGewicht([r]); stuks += r.aantal;
+    return `<tr><td class="getal">${i + 1}</td><td>${e(r.naam)}</td><td class="getal"><strong>${e(String(r.aantal))}</strong></td>
+      <td class="getal">${g.onbekend ? '—' : e(pakbonGewicht(g.gram))}</td>
+      <td class="klein" style="font-size:12px;">${r.voor.map(([n, x]) => e(n) + ' (' + e(String(x)) + ')').join(' · ')}</td><td class="vink">☐</td></tr>`;
+  }).join('');
+  const tot = pickGewicht(regels);
+  const overzicht = gekozen.map((a, i) => { const g = pickGewicht(a.items);
+    return `<tr><td class="getal">${i + 1}</td><td>${e(String(a.id).slice(0, 8).toUpperCase())}</td><td>${e(a.aanvragerNaam || '—')}</td>
+      <td style="white-space:pre-wrap;">${(a.afleveradres || '').trim() ? e(a.afleveradres.trim()) : `<span class="klein">${PB.geenAdresKort}</span>`}</td>
+      <td class="getal">${g.gram > 0 ? e(pakbonGewicht(g.gram)) + (g.onbekend ? ' *' : '') : '—'}</td><td class="vink">☐</td></tr>`; }).join('');
+  doel.innerHTML = `<div class="pakbon-pagina">
+    <div class="pakbon-kop">
+      <div><h1>${PB.picklijst}</h1><div>${gekozen.length} ${gekozen.length === 1 ? PB.aanvraag1 : PB.aanvragen} · ${e(String(stuks))} ${PB.stuks}</div></div>
+      <div class="rechts"><strong>${PB.portaal}</strong><br>${e(DISTRICT_NAAM_PAKBON)}<br>${e(formatDatum(Date.now()))}</div>
+    </div>
+    <table class="pakbon-items">
+      <thead><tr><th class="getal">#</th><th>${PB.item}</th><th class="getal">${PB.totaalAantal}</th><th class="getal">${PB.gewicht}</th><th>${PB.verdeling}</th><th class="vink" title="${PB.ingepakt}">✓</th></tr></thead>
+      <tbody>${rijen}</tbody>
+      <tfoot><tr><td></td><td>${PB.totaal} (${regels.length} ${regels.length === 1 ? PB.regel : PB.regels})</td><td class="getal">${e(String(stuks))}</td><td class="getal">${tot.gram > 0 ? e(pakbonGewicht(tot.gram)) + (tot.onbekend ? ' *' : '') : '—'}</td><td></td><td></td></tr></tfoot>
+    </table>
+    ${tot.onbekend ? `<p class="pakbon-noot">* ${PB.onbekendNoot(tot.onbekend)}</p>` : ''}
+    <h3 style="font-size:12px; margin:6px 0 4px; color:#555; text-transform:uppercase; letter-spacing:.6px;">${PB.inDezeLijst}</h3>
+    <table class="pakbon-items">
+      <thead><tr><th class="getal">#</th><th>${PB.aanvraagNr}</th><th>${PB.aanvrager}</th><th>${PB.afleveradres}</th><th class="getal">${PB.gewicht}</th><th class="vink" title="${PB.ingepakt}">✓</th></tr></thead>
+      <tbody>${overzicht}</tbody>
+    </table></div>` +
+    (pickMetPakbonnen ? gekozen.map(a => `<div class="pakbon-pagina">${pakbonHtml(a)}</div>`).join('') : '');
+}
+
 async function laadAanvragen() {
   const res = await fetch('api_print.php?action=aanvraag_list');
   const data = await res.json();
+  aanvragenData = data.aanvragen;
   const statusBadge = { open: 'geel', goedgekeurd: 'groen', afgewezen: 'rood' };
   const statusLabel = { open: 'open', goedgekeurd: 'approved', afgewezen: 'rejected' };
   document.getElementById('aanvragen-body').innerHTML = data.aanvragen.map(a => {
     const isEigenOpen = a.aanvragerId === eigenUserId && a.status === 'open';
-    return `<tr>
+    return `<tr class="aanvraag-rij" data-id="${escapeHtml(a.id)}" tabindex="0" title="${PB.klik}">
       <td>${escapeHtml(a.aanvragerNaam)}${a.extern ? ' <span class="badge grijs">external</span>' : ''}</td>
       <td>${a.items.map(it => escapeHtml(it.aantal + 'x ' + it.naam)).join(', ')}</td>
       <td>${(() => { const g = berekenAanvraagGewicht(a.items); return g.totaal > 0 ? formatGewicht(g.totaal) + (g.onbekend.length ? ' <span class="badge grijs" title="Weight unknown for: ' + g.onbekend.join(', ') + '">+?</span>' : '') : '—'; })()}</td>

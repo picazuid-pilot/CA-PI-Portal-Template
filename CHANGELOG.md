@@ -4,6 +4,15 @@ Highlights of the PI Work Portal template, newest first. Everything below is in 
 
 ## December 2026
 
+### 📦 Packing slips and a pick list for print requests
+
+For whoever picks and packs the print requests (Print → *Requests*).
+
+- **Packing slip:** click a request (or select it with Tab and press Enter) to open a printable packing slip: request number, date, status, who requested it (for an external request also the organisation, e-mail and phone), the delivery address in large print, each item with its quantity and weight (for example 100 leaflets at 500 g per 100 = 500 g), the total weight, a tick box per line, the requester's note and the coordinator's comment, and lines for "packed by" and "received by". *Print* prints only the slip, on A4. Buttons in the row (*Assess*, *Correct*, *Delete*) still work as before.
+- **Pick list:** the new *🖨 Pick list* button gathers several requests at once. Tick the requests (approved ones from the last 30 days are ticked already; buttons for *All approved*, *All open* and *None*). Page 1 adds up every item with its total quantity, weight and who it is for, in the order of the stock list so you walk the shelves once, plus a list of the requests with their delivery address. After it comes one packing slip per request, each on its own page (can be switched off). One print job for everything.
+- Weights come from the stock list (*Weight* and *per how many*); items without a known weight are shown with — and the total says how many are missing.
+- Changed: `print.php` only.
+
 ### 📥 Bulk import: Excel, OpenDocument and plain yes/no
 
 The *Bulk import* tab under PI Locations now takes more than CSV.
