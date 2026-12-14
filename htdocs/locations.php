@@ -17,6 +17,7 @@ $fotoAnonymizerUrl = defined('FOTO_ANONYMIZER_URL') && preg_match('#^https://#i'
 <link rel="stylesheet" href="style.css.php" />
 <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="vendor/papaparse.min.js"></script>
+<script src="spreadsheet_reader.js"></script>
 </head>
 <body>
 <?php include __DIR__ . '/partials/topbar.php'; ?>
@@ -75,12 +76,22 @@ $fotoAnonymizerUrl = defined('FOTO_ANONYMIZER_URL') && preg_match('#^https://#i'
   <div id="view-bulk" class="card" style="display:none;">
     <h3 style="margin-top:0;">Bulk-import locations</h3>
     <p style="color:var(--grey); font-size:13.5px;">
-      First download the CSV template, fill it in (Excel/Google Sheets), and upload it below.
-      Existing locations are not recognised/merged — so use this for new locations only.
+      First download a template, fill it in with Excel, LibreOffice or Google Sheets, and upload it below
+      (.xlsx, .xls, .ods, .ots or .csv). Existing locations are not recognised/merged — so use this for new locations only.
     </p>
-    <a class="btn-primary" href="templates/locaties_bulk_sjabloon.csv" download style="margin-bottom:14px; display:inline-block;">⬇ Download CSV template</a>
+    <ul style="color:var(--grey); font-size:13.5px; margin:0 0 12px 18px; padding:0;">
+      <li>Fill in yes/no columns with <strong>yes</strong> or <strong>no</strong> (ja/nee, true/false and 1/0 are read as well).</li>
+      <li>Dates: YYYY-MM-DD, or a real date in your spreadsheet.</li>
+      <li>Only the first sheet is read; the first row must be the header row from the template. Delete or overwrite the example row.</li>
+      <li>Phone numbers: keep the column formatted as <em>text</em>, otherwise the leading zero disappears (the template already has this right).</li>
+    </ul>
+    <div style="margin-bottom:10px;">
+      <a class="btn-primary" href="templates/locaties_bulk_sjabloon.xlsx" download style="display:inline-block; margin:0 8px 6px 0;">⬇ Excel template (.xlsx)</a>
+      <a class="btn-primary" href="templates/locaties_bulk_sjabloon.ods" download style="display:inline-block; margin:0 8px 6px 0;">⬇ OpenDocument template (.ods)</a>
+      <a class="btn-primary" href="templates/locaties_bulk_sjabloon.csv" download style="display:inline-block; margin:0 8px 6px 0;">⬇ CSV template</a>
+    </div>
     <div>
-      <input type="file" id="csvInput" accept=".csv" />
+      <input type="file" id="csvInput" accept=".csv,.xlsx,.xlsm,.xls,.ods,.ots" />
     </div>
     <div id="bulk-preview" style="margin-top:14px;"></div>
   </div>
@@ -642,38 +653,134 @@ async function opslaanActiviteit() {
   laadLocaties();
 }
 
-// ---- Bulk import (CSV) -----------------------------------------------
+// ---- Bulk import (CSV, Excel, OpenDocument) -----------------------------------------------
 
 let laatstIngelezenRijen = [];
+// Columns the import knows; the header row may be in any order.
+const BULK_KOLOMMEN = ['naam', 'type', 'adres', 'postcode', 'plaats', 'lat', 'lng', 'receptieTelefoon', 'algemeenEmail', 'contactpersoonNaam', 'contactpersoonTelefoon', 'contactpersoonEmail', 'flyersToegestaan', 'posterToegestaan', 'voorlichtingPersoneelInteresse', 'folderClientenInteresse', 'infoPakketGeleverd', 'heeftFolderrek', 'wilFolderrek', 'contactOnderhoudGewenst', 'contactOnderhoudMethode', 'schermAanwezig', 'schermOrientatie', 'schermAnimatieInteresse', 'isInrichting', 'heeftClientenBibliotheek', 'literatuurBehoefteCA_AA', 'notitie', 'laatsteActiviteitDatum', 'laatsteActiviteitType', 'laatsteActiviteitOmschrijving'];
+const bulkSleutel = (h) => String(h).toLowerCase().replace(/[\s_-]+/g, '');
+const BULK_KAART = new Map(BULK_KOLOMMEN.map(k => [bulkSleutel(k), k]));
+const BULK_MAX_RIJEN = 5000;
+const BULK_TEKST = {
+  lezen: 'Reading file…',
+  blad: 'sheet',
+  leeg: 'The file is empty.',
+  geen_rijen: 'The file has a header row but no data rows.',
+  te_groot: 'The file is too large (maximum 15 MB).',
+  te_veel_rijen: 'The file has too many rows (maximum 5000 at a time). Split it into several files.',
+  versleuteld: 'This file is password protected. Save it without a password and try again.',
+  beschadigd: 'This file seems damaged or incomplete. Open it in Excel or LibreOffice and save it again.',
+  browser: 'This browser cannot read this file type. Use a recent version of Chrome, Edge, Firefox or Safari, or upload a CSV file.',
+  xls_oud: 'This is a very old Excel format (Excel 5/95). Open it in Excel or LibreOffice and save it as .xlsx.',
+  html: 'This is not a real Excel file but a web page or XML file. Open it in Excel or LibreOffice and save it as .xlsx.',
+  onbekend: 'This file type cannot be read. Use .xlsx, .xls, .ods, .ots or .csv (UTF-8).',
+  onleesbaar: 'The file could not be read.',
+  geen_naam: 'No “naam” column found. The first row of the file must be the header row from the template (naam, type, adres, …).',
+  gevonden: 'Columns found',
+  genegeerd: 'These columns are not used',
+  meerBladen: (n) => `This file has ${n} sheets; only the first sheet is read.`,
+  zonderNaam: (n, lijst) => `${n === 1 ? '1 row has' : n + ' rows have'} no name and will not be imported (row ${lijst}).`,
+  rijenGevonden: (n) => `${n} rows found. Check the first few and click import.`,
+  importeer: (n) => `Import ${n} locations`,
+  bezig: 'Importing…',
+  mislukt: (status) => `Import failed${status ? ' (HTTP ' + status + ')' : ''}. Please try again.`,
+  klaar: (n) => `${n} locations imported.`,
+  fouten: 'Errors — these rows were not imported:',
+  letOp: 'Please check these values — the locations were imported:',
+};
 
-document.getElementById('csvInput').addEventListener('change', (e) => {
+// Zet de kolomnamen uit het bestand om naar de namen die de import kent (hoofdletters/spaties/streepjes maken niet uit)
+// en geef de kolommen terug die genegeerd worden.
+function bulkKolommen(rijen, kolomnamen) {
+  const kaart = new Map(), genegeerd = [];
+  for (const k of kolomnamen) {
+    if (!String(k).trim()) continue;
+    const c = BULK_KAART.get(bulkSleutel(k));
+    if (c && ![...kaart.values()].includes(c)) kaart.set(k, c); else genegeerd.push(k);
+  }
+  return {
+    genegeerd,
+    heeftNaam: [...kaart.values()].includes('naam'),
+    rijen: rijen.map((r, i) => { const o = {}; for (const [k, c] of kaart) o[c] = r[k] == null ? '' : String(r[k]); o._rij = r._rij || i + 2; return o; }),
+  };
+}
+
+let bulkVolgnr = 0;
+
+document.getElementById('csvInput').addEventListener('change', async (e) => {
   const file = e.target.files[0];
-  if (!file) return;
-  Papa.parse(file, {
-    header: true, skipEmptyLines: true,
-    complete: (results) => {
-      laatstIngelezenRijen = results.data;
-      const rijen = laatstIngelezenRijen;
-      document.getElementById('bulk-preview').innerHTML = `
-        <p>${rijen.length} rows found. Check the first few and click import.</p>
-        <table><thead><tr><th>Name</th><th>City</th><th>Contact person</th></tr></thead>
-        <tbody>${rijen.slice(0, 5).map(r => `<tr><td>${escapeHtml(r.naam || '')}</td><td>${escapeHtml(r.plaats || '')}</td><td>${escapeHtml(r.contactpersoonNaam || '')}</td></tr>`).join('')}</tbody></table>
-        <button class="primary" id="btn-importeer" style="margin-top:12px;">Import ${rijen.length} locations</button>
-      `;
-      document.getElementById('btn-importeer').addEventListener('click', importeerRijen);
-    },
-  });
+  const volgnr = ++bulkVolgnr;
+  const uit = document.getElementById('bulk-preview');
+  laatstIngelezenRijen = [];
+  if (!file) { uit.innerHTML = ''; return; }
+  uit.innerHTML = `<p>${BULK_TEKST.lezen}</p>`;
+  const fout = (html) => { if (volgnr === bulkVolgnr) uit.innerHTML = `<p style="color:var(--status-donkerrood);">${html}</p>`; };
+  try {
+    const soort = SpreadsheetReader.detect(await file.slice(0, 4096).arrayBuffer());
+    let tabel, blad = '', bladen = 1;
+    if (soort === 'zip' || soort === 'cfb') {
+      const res = await SpreadsheetReader.lees(file);
+      tabel = SpreadsheetReader.naarObjecten(res); blad = res.blad; bladen = res.bladen || 1;
+    } else if (soort === 'leeg' || soort === 'binair') {
+      throw new SpreadsheetReader.LeesFout(soort === 'leeg' ? 'leeg' : 'onbekend');
+    } else if (soort === 'markup' && SpreadsheetReader.extensies.test(file.name)) {
+      throw new SpreadsheetReader.LeesFout('html');
+    } else {
+      tabel = await new Promise((ok, nee) => Papa.parse(file, {
+        header: true, skipEmptyLines: true, transformHeader: (h) => h.trim(),
+        complete: (r) => ok({ kolommen: r.meta.fields || [], rijen: r.data }), error: nee,
+      }));
+    }
+    if (volgnr !== bulkVolgnr) return;
+    const k = bulkKolommen(tabel.rijen, tabel.kolommen);
+    if (!k.heeftNaam) {
+      fout(`${escapeHtml(BULK_TEKST.geen_naam)}<br><span style="font-size:13.5px;">${BULK_TEKST.gevonden}: <em>${escapeHtml(tabel.kolommen.filter(x => String(x).trim()).slice(0, 12).join(', ') || '—')}</em></span>`);
+      return;
+    }
+    if (k.rijen.length > BULK_MAX_RIJEN) throw new SpreadsheetReader.LeesFout('te_veel_rijen');
+    if (!k.rijen.length) throw new SpreadsheetReader.LeesFout('geen_rijen');
+    laatstIngelezenRijen = k.rijen;
+    const zonderNaam = k.rijen.filter(r => !r.naam.trim()).map(r => r._rij);
+    const importeerbaar = k.rijen.length - zonderNaam.length;
+    const notitie = (t, kleur) => `<p style="color:${kleur || 'var(--grey)'}; font-size:13.5px; margin:6px 0;">${t}</p>`;
+    let html = `<p><strong>${escapeHtml(file.name)}</strong>${blad ? ` (${BULK_TEKST.blad} “${escapeHtml(blad)}”)` : ''} — ${BULK_TEKST.rijenGevonden(k.rijen.length)}</p>`;
+    if (bladen > 1) html += notitie(escapeHtml(BULK_TEKST.meerBladen(bladen)));
+    if (k.genegeerd.length) html += notitie(`${BULK_TEKST.genegeerd}: <em>${k.genegeerd.slice(0, 12).map(escapeHtml).join(', ')}${k.genegeerd.length > 12 ? ', …' : ''}</em>`);
+    if (zonderNaam.length) html += notitie('⚠ ' + escapeHtml(BULK_TEKST.zonderNaam(zonderNaam.length, zonderNaam.slice(0, 10).join(', ') + (zonderNaam.length > 10 ? ', …' : ''))), 'var(--status-donkerrood)');
+    html += `<table><thead><tr><th>Name</th><th>City</th><th>Contact person</th></tr></thead>
+        <tbody>${k.rijen.slice(0, 5).map(r => `<tr><td>${escapeHtml(r.naam)}</td><td>${escapeHtml(r.plaats || '')}</td><td>${escapeHtml(r.contactpersoonNaam || '')}</td></tr>`).join('')}</tbody></table>
+        <button class="primary" id="btn-importeer" style="margin-top:12px;"${importeerbaar ? '' : ' disabled'}>${BULK_TEKST.importeer(importeerbaar)}</button>`;
+    uit.innerHTML = html;
+    document.getElementById('btn-importeer').addEventListener('click', importeerRijen);
+  } catch (err) {
+    fout(escapeHtml(BULK_TEKST[err && err.code] || BULK_TEKST.onleesbaar));
+  }
 });
 
 async function importeerRijen() {
   const rijen = laatstIngelezenRijen;
-  const res = await fetch('api_locations.php?action=bulk_import', {
-    method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rijen }),
-  });
-  const data = await res.json();
-  document.getElementById('bulk-preview').innerHTML = `<p>${data.aangemaakt} locations imported.` +
-    (data.fouten.length ? `<br>Errors: ${data.fouten.join(', ')}` : '') + `</p>`;
+  const knop = document.getElementById('btn-importeer');
+  if (!rijen.length || !knop || knop.disabled) return;
+  const knopTekst = knop.textContent;
+  knop.disabled = true; knop.textContent = BULK_TEKST.bezig;
+  let data = null, status = 0;
+  try {
+    const res = await fetch('api_locations.php?action=bulk_import', {
+      method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rijen }),
+    });
+    status = res.status;
+    data = await res.json();
+  } catch (e) { data = null; }
+  if (!data || data.error || typeof data.aangemaakt !== 'number') {
+    knop.disabled = false; knop.textContent = knopTekst;
+    knop.insertAdjacentHTML('beforebegin', `<p style="color:var(--status-donkerrood);">${escapeHtml(data && data.error ? data.error : BULK_TEKST.mislukt(status))}</p>`);
+    return;
+  }
+  const lijst = (titel, items) => items && items.length ? `<p><strong>${titel}</strong></p><ul>${items.map(f => `<li>${escapeHtml(f)}</li>`).join('')}</ul>` : '';
+  laatstIngelezenRijen = [];
   document.getElementById('csvInput').value = '';
+  document.getElementById('bulk-preview').innerHTML = `<p>${BULK_TEKST.klaar(data.aangemaakt)}</p>` +
+    lijst(BULK_TEKST.fouten, data.fouten) + lijst(BULK_TEKST.letOp, data.waarschuwingen);
   laadLocaties();
 }
 

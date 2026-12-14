@@ -4,6 +4,17 @@ De belangrijkste updates van het PI Werkportaal-sjabloon, nieuwste bovenaan. All
 
 ## December 2026
 
+### 📥 Bulk-import: Excel, OpenDocument en gewoon ja/nee
+
+Het tabblad *Bulk-import* bij PI Locaties neemt nu meer dan CSV aan.
+
+- **Rechtstreeks een spreadsheet uploaden:** `.xlsx` / `.xlsm` (Excel), `.xls` (Excel 97–2003), `.ods` / `.ots` (LibreOffice en andere OpenDocument-programma's) en nog steeds `.csv`. Alleen het eerste zichtbare blad wordt gelezen; de eerste rij is de kopregel uit het sjabloon. Het bestand wordt in de browser gelezen door een eigen kleine lezer (`spreadsheet_reader.js`, geen externe bibliotheek; formules en macro's worden nooit uitgevoerd; een bestand met wachtwoord wordt met een duidelijke melding geweigerd), tot 5.000 rijen per keer en 15 MB voor een spreadsheet.
+- **ja/nee in plaats van true/false:** vul `ja`/`nee` (Nederlands portaal) of `yes`/`no` (Engels portaal) in; beide portalen lezen beide, plus `true`/`false`, `waar`/`onwaar`, `1`/`0` en `x`. Voorheen telden alleen `true`, `yes`, `1` en `on` als ja en werd al het andere (ook `ja`) stilletjes als nee gelezen. Een waarde die niet te herkennen is, wordt nu als nee gelezen én na het importeren gemeld.
+- **Nieuwe sjablonen:** een Excel-sjabloon (`.xlsx`) en een OpenDocument-sjabloon (`.ods`) met keuzelijstjes bij de ja/nee- en keuzekolommen en kolommen die als tekst zijn opgemaakt (een telefoonnummer houdt zo zijn nul), naast het CSV-sjabloon. Het CSV-sjabloon gebruikt nu ja/nee (het Engelse yes/no, met Engelse voorbeeldtekst) en alle drie hebben de kolom `infoPakketGeleverd`.
+- **Toleranter:** kolomnamen in de kopregel mogen andere hoofdletters, spaties of streepjes hebben (`Flyers Toegestaan` werkt), decimaalkomma's bij `lat`/`lng` (`51,9225`) werken, datums als `D-M-JJJJ` (of `M-D-JJJJ` als de datumnotatie van het portaal maand-eerst is) worden omgezet, voor de keuzelijsten worden ook Engelse namen (`phone`, `landscape`, `visit`, …) geaccepteerd, en onbekende of genegeerde kolommen worden vóór het importeren getoond.
+- **Veiliger:** de importknop kan niet meer twee keer worden ingedrukt, bij een serverfout verschijnt een melding en kun je het opnieuw proberen, en waarschuwingen en fouten worden als gewone tekst getoond met het rijnummer zoals je dat in je spreadsheet ziet. De server stopt bij 5.000 rijen per verzoek.
+- Nieuwe bestanden: `spreadsheet_reader.js`, `templates/locaties_bulk_sjabloon.xlsx` en `templates/locaties_bulk_sjabloon.ods`; gewijzigd: `locaties.php`, `api_locaties.php` en `templates/locaties_bulk_sjabloon.csv`. Het onderdeel kan nog steeds uit bij *IT-Instellingen*.
+
 ### 🧩 Modules en IT-Instellingen: groei in je eigen tempo
 
 Een deel van het portaal is nu **standaard** en een deel is **optioneel**. Vaste IT zet de optionele onderdelen met vinkjes aan of uit, zodat een district kan beginnen met bijvoorbeeld alleen het klantenbestand, de voorraad en simpel financieel beheer, en later meer erbij zet.

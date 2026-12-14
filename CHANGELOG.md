@@ -4,6 +4,17 @@ Highlights of the PI Work Portal template, newest first. Everything below is in 
 
 ## December 2026
 
+### 📥 Bulk import: Excel, OpenDocument and plain yes/no
+
+The *Bulk import* tab under PI Locations now takes more than CSV.
+
+- **Upload a spreadsheet directly:** `.xlsx` / `.xlsm` (Excel), `.xls` (Excel 97–2003), `.ods` / `.ots` (LibreOffice and other OpenDocument programs) and still `.csv`. Only the first visible sheet is read; the first row is the header row from the template. The file is read in the browser by a small reader of our own (`spreadsheet_reader.js`, no third-party library; formulas and macros are never run; a password-protected file is refused with a clear message), up to 5,000 rows at a time and 15 MB for a spreadsheet.
+- **yes/no instead of true/false:** fill in `yes`/`no` (English portal) or `ja`/`nee` (Dutch portal); both portals read both, plus `true`/`false`, `waar`/`onwaar`, `1`/`0` and `x`. Before, only `true`, `yes`, `1` and `on` counted as yes and everything else (including `ja`) was silently read as no. A value that cannot be recognised is now read as no *and reported* after the import.
+- **New templates:** an Excel template (`.xlsx`) and an OpenDocument template (`.ods`) with drop-down lists on the yes/no and pick-list columns and columns formatted as text (so a phone number keeps its leading zero), next to the CSV template. The CSV template now uses yes/no (the Dutch one ja/nee), the English one has English example text, and all three have the `infoPakketGeleverd` column.
+- **More forgiving:** column names in the header may use other capitals, spaces or dashes (`Flyers Toegestaan` works), decimal commas in `lat`/`lng` (`51,9225`) work, dates as `D-M-YYYY` (or `M-D-YYYY` when the portal's date format is month-first) are converted, English names (`phone`, `landscape`, `visit`, …) are accepted for the pick-lists, and unknown or ignored columns are listed before you import.
+- **Safer:** the import button can no longer be pressed twice, a server error shows a message and lets you try again, and warnings and errors are shown as plain text with the row number as you see it in your spreadsheet. The server stops at 5,000 rows per request.
+- New files: `spreadsheet_reader.js`, `templates/locaties_bulk_sjabloon.xlsx` and `templates/locaties_bulk_sjabloon.ods`; changed: `locations.php`, `api_locations.php` and `templates/locaties_bulk_sjabloon.csv`. The part can still be switched off under *IT Settings*.
+
 ### 🧩 Modules and IT Settings: grow at your own pace
 
 Part of the portal is now **standard** and part is **optional**. Permanent IT switches the optional parts on or off with checkboxes, so a district can start with, say, only the customer directory, stock and simple finance and add more when it is ready.

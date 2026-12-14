@@ -10,6 +10,54 @@ require_once __DIR__ . '/lib_campagnelog.php';
 
 $action = $_GET['action'] ?? '';
 
+// ---- Bulk import: converting values from CSV, Excel or OpenDocument -------------------------
+// Capitals and spaces at the edges do not matter; a "non-breaking space" saved by Excel/Word counts as a space too.
+function bulk_trim($v) {
+    $s = preg_replace('/^[\s\p{Z}\x{FEFF}\x{200B}]+|[\s\p{Z}\x{FEFF}\x{200B}]+$/u', '', (string)$v);
+    return $s ?? trim((string)$v);
+}
+
+// yes/no cells: "yes", "no", "ja", "nee", "true", "false", "waar", "onwaar", "1", "0", "x" (ticked) …
+// Returns true/false, or null when the value cannot be recognised (we then count it as no, with a warning).
+function bulk_bool($v) {
+    if (is_bool($v)) return $v;
+    if ($v === null) return false;
+    if (is_int($v) || is_float($v)) return $v == 1 ? true : ($v == 0 ? false : null);
+    if (!is_string($v)) return null;
+    $t = strtolower(bulk_trim($v));
+    if ($t === '') return false;
+    if (in_array($t, ['yes', 'y', 'ja', 'j', 'true', 'waar', 'x', 'on', '1'], true)) return true;
+    if (in_array($t, ['no', 'n', 'nee', 'false', 'onwaar', 'off', '0'], true)) return false;
+    if (is_numeric($t)) return (float)$t == 1.0 ? true : ((float)$t == 0.0 ? false : null);
+    return null;
+}
+
+// Number with a dot or a comma as decimal separator (51,9225 or 51.9225); null when there is no number.
+function bulk_getal($v) {
+    if (is_int($v) || is_float($v)) return (float)$v;
+    $t = str_replace(',', '.', bulk_trim($v));
+    return ($t !== '' && is_numeric($t)) ? (float)$t : null;
+}
+
+// Date as YYYY-MM-DD. Accepted: YYYY-MM-DD (also followed by a time) and day/month/year with - . or / between;
+// the order of day and month follows the portal's date format setting (dmy or mdy). null = not a valid date.
+function bulk_datum($v, $volgorde = 'dmy') {
+    $t = bulk_trim($v);
+    if (preg_match('/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(?:[T ].*)?$/', $t, $m)) { $j = (int)$m[1]; $mnd = (int)$m[2]; $d = (int)$m[3]; }
+    elseif (preg_match('/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})(?:[T ].*)?$/', $t, $m)) {
+        $j = (int)$m[3];
+        if ($volgorde === 'mdy') { $mnd = (int)$m[1]; $d = (int)$m[2]; } else { $d = (int)$m[1]; $mnd = (int)$m[2]; }
+    } else return null;
+    return checkdate($mnd, $d, $j) ? sprintf('%04d-%02d-%02d', $j, $mnd, $d) : null;
+}
+
+// Fixed pick-lists (the portal stores the keys on the left); the file may also contain the Dutch or English name.
+const BULK_METHODEN = ['email' => ['e-mail', 'mail'], 'telefoon' => ['phone', 'telephone', 'tel', 'telefonisch']];
+const BULK_STANDEN = ['horizontaal' => ['horizontal', 'landscape', 'liggend'], 'verticaal' => ['vertical', 'portrait', 'staand']];
+const BULK_SOORTEN = ['bezoek' => ['visit'], 'folders_bijgevuld' => ['leaflets restocked'], 'poster_gecontroleerd' => ['poster checked'],
+    'telefonisch_contact' => ['phone contact'], 'voorlichting_gegeven' => ['presentation given'],
+    'wijziging_gesignaleerd' => ['change noticed'], 'anders' => ['other']];
+
 function locatie_path($id) {
     $safe = preg_replace('/[^a-zA-Z0-9_\-]/', '', $id);
     return DATA_DIR . '/locaties/' . $safe . '.json';
@@ -306,25 +354,65 @@ switch ($action) {
         break;
     }
 
-    // ---- Bulk import (CSV, already parsed into rows by the browser) -------
+    // ---- Bulk import (CSV, Excel or OpenDocument — already parsed into rows by the browser) -------
 
     case 'bulk_import': {
         $in = json_input();
-        $rijen = $in['rijen'] ?? [];
+        $rijen = is_array($in['rijen'] ?? null) ? $in['rijen'] : [];
+        if (count($rijen) > 5000) respond(['error' => 'Too many rows at once (maximum 5000). Split the file.'], 413);
+        $datumVolgorde = read_json(DATA_DIR . '/portaal_instellingen.json', [])['datumformaat'] ?? 'dmy';
         $aangemaakt = 0;
         $fouten = [];
+        $waarschuwingen = [];
+        $aantalFouten = 0;
+        $aantalWaarschuwingen = 0;
 
         foreach ($rijen as $i => $rij) {
-            $naam = trim($rij['naam'] ?? '');
-            if ($naam === '') { $fouten[] = "Row " . ($i + 2) . ": name is missing."; continue; }
+            if (!is_array($rij)) continue;
+            // Row number as you see it in the file (spreadsheet: _rij from the browser; CSV: position + header row).
+            $nr = isset($rij['_rij']) && is_numeric($rij['_rij']) ? (int)$rij['_rij'] : $i + 2;
+            $tekst = fn($k) => is_scalar($rij[$k] ?? null) ? bulk_trim($rij[$k]) : '';
+            // A value we cannot read: the location is still imported, with a warning (max. 20 shown).
+            $let = function ($kolom, $waarde, $gevolg) use (&$waarschuwingen, &$aantalWaarschuwingen, $nr) {
+                if (++$aantalWaarschuwingen > 20) return;
+                $w = trim(preg_replace('/[\x00-\x1F\x7F]+/', ' ', (string)$waarde));
+                $w = preg_match('/^.{0,40}/us', $w, $mm) ? $mm[0] . (strlen($w) > strlen($mm[0]) ? '…' : '') : '';
+                $waarschuwingen[] = "Row {$nr}: value “{$w}” in column {$kolom} not recognised — {$gevolg}.";
+            };
+            $bool = function ($k) use ($rij, $let) {
+                $b = bulk_bool($rij[$k] ?? null);
+                if ($b !== null) return $b;
+                $let($k, is_scalar($rij[$k]) ? $rij[$k] : '', 'read as no');
+                return false;
+            };
+            $keuze = function ($k, $opties, $standaard, $gevolg) use ($tekst, $let) {
+                $w = $tekst($k);
+                if ($w === '') return $standaard;
+                $t = strtolower(preg_replace('/[\s_]+/', ' ', $w));
+                foreach ($opties as $sleutel => $namen) if ($t === str_replace('_', ' ', $sleutel) || in_array($t, $namen, true)) return $sleutel;
+                $let($k, $w, $gevolg);
+                return $standaard;
+            };
 
-            // Coordinates: use lat/lng from the CSV if present, otherwise
-            // try to geocode automatically based on address/postcode/city
-            // (same as for individual locations).
-            $lat = isset($rij['lat']) && $rij['lat'] !== '' ? (float)$rij['lat'] : null;
-            $lng = isset($rij['lng']) && $rij['lng'] !== '' ? (float)$rij['lng'] : null;
+            $naam = $tekst('naam');
+            if ($naam === '') {
+                if (++$aantalFouten <= 50) $fouten[] = "Row $nr: name is missing.";
+                continue;
+            }
+
+            // Coordinates (dot or comma as decimal separator): only usable together. If they are missing we try to
+            // geocode automatically based on address/postcode/city (same as for individual locations).
+            $lat = $lng = null;
+            foreach (['lat' => 90, 'lng' => 180] as $k => $grens) {
+                $w = $tekst($k);
+                if ($w === '') continue;
+                $g = bulk_getal($w);
+                if ($g === null || abs($g) > $grens) { $let($k, $w, 'ignored'); continue; }
+                if ($k === 'lat') $lat = $g; else $lng = $g;
+            }
+            if ($lat === null || $lng === null) $lat = $lng = null;
             if ($lat === null && defined('MAPTILER_KEY') && MAPTILER_KEY !== '') {
-                $adresVoorGeocode = trim(($rij['adres'] ?? '') . ' ' . ($rij['postcode'] ?? '') . ' ' . ($rij['plaats'] ?? ''));
+                $adresVoorGeocode = trim($tekst('adres') . ' ' . $tekst('postcode') . ' ' . $tekst('plaats'));
                 if ($adresVoorGeocode !== '') {
                     $geoUrl = 'https://api.maptiler.com/geocoding/' . rawurlencode($adresVoorGeocode) . '.json?key=' . MAPTILER_KEY . geocode_country_param() . '&limit=1';
                     $geoJson = @file_get_contents($geoUrl, false, stream_context_create(['http' => ['timeout' => 6]]));
@@ -339,61 +427,68 @@ switch ($action) {
             $locatie = [
                 'id' => $id,
                 'naam' => $naam,
-                'type' => $rij['type'] ?? '',
-                'adres' => $rij['adres'] ?? '',
-                'postcode' => $rij['postcode'] ?? '',
-                'plaats' => $rij['plaats'] ?? '',
+                'type' => $tekst('type'),
+                'adres' => $tekst('adres'),
+                'postcode' => $tekst('postcode'),
+                'plaats' => $tekst('plaats'),
                 'lat' => $lat,
                 'lng' => $lng,
                 'contact' => [
-                    'receptieTelefoon' => $rij['receptieTelefoon'] ?? '',
-                    'algemeenEmail' => $rij['algemeenEmail'] ?? '',
-                    'contactpersoonNaam' => $rij['contactpersoonNaam'] ?? '',
-                    'contactpersoonTelefoon' => $rij['contactpersoonTelefoon'] ?? '',
-                    'contactpersoonEmail' => $rij['contactpersoonEmail'] ?? '',
+                    'receptieTelefoon' => $tekst('receptieTelefoon'),
+                    'algemeenEmail' => $tekst('algemeenEmail'),
+                    'contactpersoonNaam' => $tekst('contactpersoonNaam'),
+                    'contactpersoonTelefoon' => $tekst('contactpersoonTelefoon'),
+                    'contactpersoonEmail' => $tekst('contactpersoonEmail'),
                 ],
                 'acties' => [
-                    'flyersToegestaan' => filter_var($rij['flyersToegestaan'] ?? false, FILTER_VALIDATE_BOOLEAN),
-                    'posterToegestaan' => filter_var($rij['posterToegestaan'] ?? false, FILTER_VALIDATE_BOOLEAN),
-                    'voorlichtingPersoneelInteresse' => filter_var($rij['voorlichtingPersoneelInteresse'] ?? false, FILTER_VALIDATE_BOOLEAN),
-                    'folderClientenInteresse' => filter_var($rij['folderClientenInteresse'] ?? false, FILTER_VALIDATE_BOOLEAN),
-                    'infoPakketGeleverd' => filter_var($rij['infoPakketGeleverd'] ?? false, FILTER_VALIDATE_BOOLEAN),
-                    'heeftFolderrek' => filter_var($rij['heeftFolderrek'] ?? false, FILTER_VALIDATE_BOOLEAN),
-                    'wilFolderrek' => filter_var($rij['wilFolderrek'] ?? false, FILTER_VALIDATE_BOOLEAN),
-                    'contactOnderhoudGewenst' => filter_var($rij['contactOnderhoudGewenst'] ?? false, FILTER_VALIDATE_BOOLEAN),
-                    'contactOnderhoudMethode' => $rij['contactOnderhoudMethode'] ?? '',
-                    'schermAanwezig' => filter_var($rij['schermAanwezig'] ?? false, FILTER_VALIDATE_BOOLEAN),
-                    'schermOrientatie' => $rij['schermOrientatie'] ?? '',
-                    'schermAnimatieInteresse' => filter_var($rij['schermAnimatieInteresse'] ?? false, FILTER_VALIDATE_BOOLEAN),
-                    'isInrichting' => filter_var($rij['isInrichting'] ?? false, FILTER_VALIDATE_BOOLEAN),
-                    'heeftClientenBibliotheek' => filter_var($rij['heeftClientenBibliotheek'] ?? false, FILTER_VALIDATE_BOOLEAN),
-                    'literatuurBehoefteCA_AA' => filter_var($rij['literatuurBehoefteCA_AA'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                    'flyersToegestaan' => $bool('flyersToegestaan'),
+                    'posterToegestaan' => $bool('posterToegestaan'),
+                    'voorlichtingPersoneelInteresse' => $bool('voorlichtingPersoneelInteresse'),
+                    'folderClientenInteresse' => $bool('folderClientenInteresse'),
+                    'infoPakketGeleverd' => $bool('infoPakketGeleverd'),
+                    'heeftFolderrek' => $bool('heeftFolderrek'),
+                    'wilFolderrek' => $bool('wilFolderrek'),
+                    'contactOnderhoudGewenst' => $bool('contactOnderhoudGewenst'),
+                    'contactOnderhoudMethode' => $keuze('contactOnderhoudMethode', BULK_METHODEN, '', 'left empty'),
+                    'schermAanwezig' => $bool('schermAanwezig'),
+                    'schermOrientatie' => $keuze('schermOrientatie', BULK_STANDEN, '', 'left empty'),
+                    'schermAnimatieInteresse' => $bool('schermAnimatieInteresse'),
+                    'isInrichting' => $bool('isInrichting'),
+                    'heeftClientenBibliotheek' => $bool('heeftClientenBibliotheek'),
+                    'literatuurBehoefteCA_AA' => $bool('literatuurBehoefteCA_AA'),
                 ],
-                'notitie' => $rij['notitie'] ?? '',
+                'notitie' => $tekst('notitie'),
                 'activiteiten' => [],
                 'createdAt' => time() * 1000,
                 'createdBy' => current_user_slug(),
                 'updatedAt' => time() * 1000,
             ];
 
-            // Optional: include a first activity right away if the CSV row
-            // contains a laatsteActiviteitDatum/type/omschrijving.
-            if (!empty($rij['laatsteActiviteitDatum'])) {
-                $locatie['activiteiten'][] = [
-                    'id' => uuid(),
-                    'datum' => $rij['laatsteActiviteitDatum'],
-                    'type' => $rij['laatsteActiviteitType'] ?? 'bezoek',
-                    'omschrijving' => $rij['laatsteActiviteitOmschrijving'] ?? 'Imported from bulk CSV.',
-                    'door' => $_SESSION['user_name'] ?? current_user_slug(),
-                    'createdAt' => time() * 1000,
-                ];
+            // Optional: include a first activity right away if the row contains a laatsteActiviteitDatum/type/omschrijving.
+            $datumRuw = $tekst('laatsteActiviteitDatum');
+            if ($datumRuw !== '') {
+                $datum = bulk_datum($datumRuw, $datumVolgorde);
+                if ($datum === null) {
+                    $let('laatsteActiviteitDatum', $datumRuw, 'activity skipped (use YYYY-MM-DD)');
+                } else {
+                    $locatie['activiteiten'][] = [
+                        'id' => uuid(),
+                        'datum' => $datum,
+                        'type' => $keuze('laatsteActiviteitType', BULK_SOORTEN, 'bezoek', 'read as visit'),
+                        'omschrijving' => $tekst('laatsteActiviteitOmschrijving') !== '' ? $tekst('laatsteActiviteitOmschrijving') : 'Imported via bulk import.',
+                        'door' => $_SESSION['user_name'] ?? current_user_slug(),
+                        'createdAt' => time() * 1000,
+                    ];
+                }
             }
 
             write_json(locatie_path($id), $locatie);
             $aangemaakt++;
         }
 
-        respond(['aangemaakt' => $aangemaakt, 'fouten' => $fouten]);
+        if ($aantalFouten > 50) $fouten[] = '… and ' . ($aantalFouten - 50) . ' more.';
+        if ($aantalWaarschuwingen > 20) $waarschuwingen[] = '… and ' . ($aantalWaarschuwingen - 20) . ' more warnings.';
+        respond(['aangemaakt' => $aangemaakt, 'fouten' => $fouten, 'waarschuwingen' => $waarschuwingen]);
         break;
     }
 
